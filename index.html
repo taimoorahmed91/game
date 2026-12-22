@@ -559,7 +559,7 @@ function resetGame() {
   G.score = 0; G.kills = 0; G.bonus = 0; G.banner = ''; G.bannerT = 0; G.resumeT = 0; G.laneMoved = false;
   G.lane = MID_LANE; G.px = G.pxPrev = laneX(MID_LANE); G.pz = G.pzT = G.pvk = G.pzPrev = 0; G.jumpT = -1; G.jumpQ = false; G.landAt = -9; G.tipJump = 0; G.squad = 1; G.fireRate = 3.6; G.fireAcc = 0;
   G.fireCap = 7; G.dmgMul = 1; G.extraLasers = 0; G.shieldMax = 0; G.shield = 0;      // upgrades live only for this session's run
-  G.boostNeed = BOOST_KILLS; G.boostLen = BOOST_T; G.boostHead = 0; G.wings = 0; G.pierceN = 0; G.steady = 0; G.util = {}; G.rushLeft = 0; G.openT = 0;
+  G.boostNeed = BOOST_KILLS; G.boostLen = BOOST_T; G.boostHead = 0; G.boostPow = 0; G.boostBonus = 0; G.boostMax = BOOST_T; G.wings = 0; G.pierceN = 0; G.steady = 0; G.util = {}; G.rushLeft = 0; G.openT = 0;
   G.themeBase = irand(0, THEMES.length - 1);                                          // which theme a run starts its rotation with
   G.rs = newStats(); G.ls = newStats(); G.cause = G.causeD = G.defeat = null; G.sumOpen = false; G.boardOpen = false;       // run stats start from zero on every new game / restart / home
   G.practice = false; G.pDiff = 1; G.diffOpen = false;                                // practice is always switched off by a reset
@@ -750,30 +750,20 @@ function startPractice(d) {                             // Practice: endless, no
 }
 // ===== CUSTOM START (any level 1-20) + the 20-LEVEL CAP =====
 // Custom: choose a start level N (1-20). N = 1 is just a New Game. Otherwise the squad still starts with 1 soldier, and because the player skipped N-1 upgrade picks, a
-// LOADOUT screen lets them spend N-1 points (one per skipped level, capped by what the upgrades can actually hold) on the nine permanent upgrades, one point = one pick.
+// LOADOUT screen lets them spend N-1 points (one per skipped level) on the nine permanent upgrades, one point = one pick.
 // "Fill rest & start" / Enter / Auto-fill spreads leftover points in a balanced order. One-level utility picks are not part of the package. A Custom run is tagged
 // "Custom (from L<N>)" on the game-over screen and the scoreboard; it counts toward the session best and the scoreboard like any other run. Restart repeats the same
 // start + loadout; Home forgets it. No teaching tips from level 2 up (the level-1-only rule is unchanged).
 const MAX_LEVEL = 20, CUSTOM_QUICK = [1, 4, 6, 8, 12, 16, 20];
-const LOADOUT = [['fire', 'Faster fire', 'Fire rate +0.8/s'], ['dmg', 'Stronger shots', 'Shot damage +20%'], ['pierce', 'Piercing core', 'Shots pass +1 target'], ['spread', 'Wider spread', '+2 side shots'], ['shield', 'Shield', '+1 charge each level'],
-  ['steady', 'Steady squad', 'Bad gates hurt less'], ['charge', 'Faster boost', '1 fewer alien needed'], ['long', 'Longer boost', 'Boost lasts +2 s'], ['ready', 'Boost head start', '+1 pip each level']];
+const LOADOUT = [['fire', 'Faster fire', 'Fire rate +0.8/s'], ['dmg', 'Stronger shots', 'Shot damage +20%'], ['pierce', 'Piercing core', 'Shots pass +1 target'], ['spread', 'Wider spread', '+2 side shots, then stronger'], ['shield', 'Shield', '+1 charge each level'],
+  ['steady', 'Steady squad', 'Bad gates hurt less'], ['charge', 'Faster boost', 'Fewer kills, then faster boost'], ['long', 'Longer boost', 'Boost lasts +2 s'], ['ready', 'Boost head start', '+1 pip, then +2 s first boost']];
 const AUTO_ORDER = ['fire', 'dmg', 'shield', 'pierce', 'spread', 'steady', 'charge', 'long', 'ready'];
-const UPG_FIELDS = ['fireCap', 'fireRate', 'dmgMul', 'pierceN', 'wings', 'shieldMax', 'steady', 'boostNeed', 'boostLen', 'boostHead'];
 const CU = { level: 6, alloc: {}, buf: '', undo: null };
 let customCfg = null;                                     // the last Custom start (level + loadout), for Restart; memory only
-function loadoutFeasible(alloc) {                         // would every pick apply, in order? (checked on a scratch copy of the upgrade fields; the dashboard state is a fresh reset)
-  const keep = {}; for (const f of UPG_FIELDS) keep[f] = G[f];
-  let good = true;
-  for (const [k] of LOADOUT) { for (let i = 0; i < (alloc[k] || 0) && good; i++) { if (!UPGRADES[k].ok()) good = false; else UPGRADES[k].apply(); } if (!good) break; }
-  for (const f of UPG_FIELDS) G[f] = keep[f];
-  return good;
-}
 const allocSum = a => LOADOUT.reduce((n, [k]) => n + (a[k] || 0), 0);
-const canAdd = (a, k) => { const b = Object.assign({}, a); b[k] = (b[k] || 0) + 1; return loadoutFeasible(b); };
-function loadoutCapacity() { const a = {}; let more = true; while (more) { more = false; for (const [k] of LOADOUT) if (canAdd(a, k)) { a[k] = (a[k] || 0) + 1; more = true; } } return allocSum(a); }
-const loadoutPoints = n => Math.min(Math.max(0, n - 1), loadoutCapacity());
-function autoFill(a, left) {                              // balanced: one point at a time, round robin in AUTO_ORDER, skipping anything that is maxed
-  let guard = 0; while (left > 0 && guard++ < 400) { let any = false; for (const k of AUTO_ORDER) { if (left > 0 && canAdd(a, k)) { a[k] = (a[k] || 0) + 1; left--; any = true; } } if (!any) break; }
+const loadoutPoints = n => Math.max(0, n - 1);
+function autoFill(a, left) {                              // balanced: one point at a time, round robin in AUTO_ORDER
+  let guard = 0; while (left > 0 && guard++ < 400) { for (const k of AUTO_ORDER) { if (left > 0) { a[k] = (a[k] || 0) + 1; left--; } } }
   return a;
 }
 function openCustom() { if (G.state !== 'start') return; G.diffOpen = false; G.customOpen = 1; CU.buf = ''; renderCustom(); setScreen('custom'); }
@@ -794,14 +784,14 @@ function customNext() {
 function renderLoadout() {
   const P = loadoutPoints(CU.level), left = P - allocSum(CU.alloc);
   $('lSub').innerHTML = 'Level ' + CU.level + ' &middot; ' + (left > 0 ? '<b>' + left + '</b> of ' + P + ' points left' : 'all ' + P + ' points spent');
-  $('lRows').innerHTML = LOADOUT.map(([k, name, desc], i) => { const c = CU.alloc[k] || 0, add = left > 0 && canAdd(CU.alloc, k);
+  $('lRows').innerHTML = LOADOUT.map(([k, name, desc], i) => { const c = CU.alloc[k] || 0, add = left > 0;
     return '<div class="lr"><button class="la' + (c ? ' on' : '') + '" data-k="' + k + '"' + (add ? '' : ' disabled') + '><i>' + (i + 1) + '</i><span><b>' + name + '</b>' + desc + '</span><u>' + (c ? '\u00d7' + c : '') + '</u></button>'
       + '<button class="lm" data-k="' + k + '" aria-label="Remove one ' + name + '"' + (c ? '' : ' disabled') + '>\u2212</button></div>'; }).join('');
   $('btnLStart').textContent = left > 0 ? 'Fill rest & start' : 'Start level ' + CU.level; $('btnLAuto').disabled = left <= 0;
 }
 function loadoutAdd(k, d) {
-  if (G.customOpen !== 2) return; const c = CU.alloc[k] || 0;
-  if (d > 0) { if (allocSum(CU.alloc) < loadoutPoints(CU.level) && canAdd(CU.alloc, k)) { CU.alloc[k] = c + 1; CU.undo = k; } }
+  if (G.customOpen !== 2 || !UPGRADES[k] || UPGRADES[k].util) return; const c = CU.alloc[k] || 0;
+  if (d > 0) { if (allocSum(CU.alloc) < loadoutPoints(CU.level)) { CU.alloc[k] = c + 1; CU.undo = k; } }
   else if (c > 0) CU.alloc[k] = c - 1;
   renderLoadout();
 }
@@ -910,38 +900,51 @@ function toggleFx() {                                   // reduced effects: no s
 }
 
 // ----- between levels: results + pick 1 of 3 upgrades (session only; refresh resets everything) -----
-// Nine permanent upgrades (each bounded, with BEFORE -> AFTER wording computed from the current state; offered only while they would change
-// something) plus three one-level utility picks that are offered when the permanent pool runs out. Squad cap 150 is never affected.
-const STEADY = [1, 0.65, 0.4];                          // loss multiplier for bad gates / bad crates
+// Nine permanent upgrades (uncapped, with BEFORE -> AFTER wording computed from the current state) plus one-level utility picks.
+// Squad cap 150 is never affected.
+const STEADY = [1, 0.65, 0.4];                          // loss multiplier for bad gates / bad crates (first two upgrades, then diminishing)
+const steadyMul = n => n < STEADY.length ? STEADY[n] : STEADY[STEADY.length - 1] * Math.pow(0.75, n - (STEADY.length - 1));
+const pctTxt = m => { const p = m * 100; return p >= 10 ? Math.round(p) + '%' : p >= 1 ? n1(p) + '%' : '<1%'; };
+const wingDmgF = (w = G.wings) => 0.5 + Math.max(0, w - 2) * 0.25;
+const boostFireMul = () => BOOST_FIRE + 0.5 * (G.boostPow || 0);
 const n1 = x => (Math.round(x * 10) / 10).toFixed(1);
 const UPGRADES = {
-  fire:    { name: 'Faster fire',  ok: () => G.fireCap < 9.99,
-             desc: () => { const c1 = Math.min(10, G.fireCap + 0.8); return 'Fire rate ' + n1(G.fireRate) + ' \u2192 ' + n1(Math.min(c1, G.fireRate + 0.8)) + '/s (limit ' + n1(G.fireCap) + ' \u2192 ' + n1(c1) + ')'; },
-             apply() { G.fireCap = Math.min(10, G.fireCap + 0.8); G.fireRate = Math.min(G.fireCap, G.fireRate + 0.8); } },
-  dmg:     { name: 'Stronger shots', ok: () => G.dmgMul < 1.55,
+  fire:    { name: 'Faster fire',  ok: () => true,
+             desc: () => 'Fire rate ' + n1(G.fireRate) + ' \u2192 ' + n1(G.fireRate + 0.8) + '/s (limit ' + n1(G.fireCap) + ' \u2192 ' + n1(G.fireCap + 0.8) + ')',
+             apply() { G.fireCap += 0.8; G.fireRate += 0.8; } },
+  dmg:     { name: 'Stronger shots', ok: () => true,
              desc: () => 'Shot damage \u00d7' + G.dmgMul.toFixed(1) + ' \u2192 \u00d7' + (G.dmgMul + 0.2).toFixed(1) + ' (rockets too)',
              apply() { G.dmgMul += 0.2; } },
-  pierce:  { name: 'Piercing core', ok: () => G.pierceN < 2,
+  pierce:  { name: 'Piercing core', ok: () => true,
              desc: () => 'Shots pass through ' + G.pierceN + ' \u2192 ' + (G.pierceN + 1) + ' extra target' + (G.pierceN ? 's' : '') + ' (each pass keeps exactly 60% of the last damage; rockets pass through too)',
              apply() { G.pierceN++; } },
-  spread:  { name: 'Wider spread', ok: () => G.wings < 2,
-             desc: () => 'Side shots ' + G.wings * 2 + ' \u2192 ' + (G.wings + 1) * 2 + ' per volley: each is exactly 50% of a normal shot, reaching ' + (G.wings + 1) + ' lane' + (G.wings ? 's' : '') + ' either side (rockets: wider splash)',
+  spread:  { name: 'Wider spread', ok: () => true,
+             desc: () => G.wings < 2
+               ? 'Side shots ' + G.wings * 2 + ' \u2192 ' + (G.wings + 1) * 2 + ' per volley: each is 50% of a normal shot, reaching ' + (G.wings + 1) + ' lane' + (G.wings ? 's' : '') + ' either side (rockets: wider splash)'
+               : 'Side shot damage ' + Math.round(wingDmgF(G.wings) * 100) + '% \u2192 ' + Math.round(wingDmgF(G.wings + 1) * 100) + '% of a normal shot (4 side shots, 2 lanes either side; rockets: wider splash)',
              apply() { G.wings++; } },
-  shield:  { name: 'Shield', ok: () => G.shieldMax < 2,
+  shield:  { name: 'Shield', ok: () => true,
              desc: () => 'Blocks enemy hits and slams each level (not pits or bad gates): ' + G.shieldMax + ' \u2192 ' + (G.shieldMax + 1) + ' charge' + (G.shieldMax ? 's' : ''),
              apply() { G.shieldMax++; } },
-  steady:  { name: 'Steady squad', ok: () => G.steady < 2,
-             desc: () => 'Bad gates and bad crates cost ' + Math.round(STEADY[G.steady] * 100) + '% \u2192 ' + Math.round(STEADY[G.steady + 1] * 100) + '% of their loss',
+  steady:  { name: 'Steady squad', ok: () => true,
+             desc: () => 'Bad gates and bad crates cost ' + pctTxt(steadyMul(G.steady)) + ' \u2192 ' + pctTxt(steadyMul(G.steady + 1)) + ' of their loss (min 1 soldier when a loss applies)',
              apply() { G.steady++; } },
-  charge:  { name: 'Faster boost', ok: () => G.boostNeed > 2,
-             desc: () => 'Boost needs ' + G.boostNeed + ' \u2192 ' + (G.boostNeed - 1) + ' alien kills',
-             apply() { G.boostNeed = Math.max(2, G.boostNeed - 1); } },
-  long:    { name: 'Longer boost', ok: () => G.boostLen < 9.99,
+  charge:  { name: 'Faster boost', ok: () => true,
+             desc: () => G.boostNeed > 1
+               ? 'Boost needs ' + G.boostNeed + ' \u2192 ' + (G.boostNeed - 1) + ' alien kill' + (G.boostNeed - 1 === 1 ? '' : 's')
+               : 'Boost fire rate \u00d7' + n1(boostFireMul()) + ' \u2192 \u00d7' + n1(boostFireMul() + 0.5),
+             apply() { if (G.boostNeed > 1) G.boostNeed--; else G.boostPow = (G.boostPow || 0) + 1; } },
+  long:    { name: 'Longer boost', ok: () => true,
              desc: () => 'Boost lasts ' + n1(G.boostLen) + ' \u2192 ' + n1(G.boostLen + 2) + ' s',
-             apply() { G.boostLen = Math.min(10, G.boostLen + 2); } },
-  ready:   { name: 'Boost head start', ok: () => (G.boostHead || 0) < G.boostNeed - 1,
-             desc: () => 'Every level starts with ' + (G.boostHead || 0) + ' \u2192 ' + ((G.boostHead || 0) + 1) + ' of ' + G.boostNeed + ' boost pips charged',
-             apply() { G.boostHead = Math.min(G.boostNeed - 1, (G.boostHead || 0) + 1); } },
+             apply() { G.boostLen += 2; } },
+  ready:   { name: 'Boost head start', ok: () => true,
+             desc: () => {
+               const h = G.boostHead || 0, need = G.boostNeed;
+               if (h < need - 1) return 'Every level starts with ' + h + ' \u2192 ' + (h + 1) + ' of ' + need + ' boost pips charged';
+               if (h === need - 1) return 'Every level starts with BOOST ready (' + (h + 1) + '/' + need + ' pips)';
+               return 'Start with BOOST ready; first boost +' + ((h - need) * 2) + ' \u2192 +' + ((h + 1 - need) * 2) + ' s';
+             },
+             apply() { G.boostHead = (G.boostHead || 0) + 1; } },
   // one-level utility picks: offered only when fewer than three permanent upgrades are left
   u_rush:  { util: true, name: 'Recruit rush', ok: () => true, desc: () => 'Next level only: the first 2 recruit gates give +2 extra soldiers each (you still start with 1)', apply() { G.util.rush = true; } },
   u_open:  { util: true, name: 'Opening volley', ok: () => true, desc: () => 'Next level only: +50% damage for the first 20 seconds', apply() { G.util.open = true; } },
@@ -1754,10 +1757,10 @@ function dmgPerLaser(n) { return G.dmgMul * (1 + n / 120); }              // gro
 // A buff and a debuff run side by side. Pause freezes timers (update does not run); finishing a level clears them.
 const effMult = () => { let m = 1; for (const e of G.effects) m *= Math.pow(e.mult, e.stacks); return m; };
 function fireEff0() { const base = G.fireRate, r = Math.min(base * effMult(), G.fireCap); return Math.max(r, Math.min(base, 1)); }   // normal effective rate (no boost)
-function fireEff() { return fireEff0() * (G.boostT > 0 ? BOOST_FIRE : 1); }                                                  // boost may go above the normal cap
-// ----- BOOST: earned by KILLING ALIENS (weaver / teleporter / dancer; each dancer counts): BOOST_KILLS kills (2 with the "Faster boost"
-// upgrade) fill the meter, shown as pips. Nothing else charges it (not time, not other enemies, not the boss) and nothing takes it away:
-// a READY boost stays banked until used. Using it gives BOOST_T seconds of super power: fire x2.5 (past the cap), +1 piercing wide
+function fireEff() { return fireEff0() * (G.boostT > 0 ? boostFireMul() : 1); }                                                  // boost may go above the normal cap
+// ----- BOOST: earned by KILLING ALIENS (weaver / teleporter / dancer; each dancer counts): BOOST_KILLS kills (down to 1 with "Faster boost";
+// further ranks boost fire rate) fill the meter, shown as pips. Nothing else charges it (not time, not other enemies, not the boss) and nothing takes it away:
+// a READY boost stays banked until used. Using it gives BOOST_T seconds of super power: fire x2.5+ (past the cap), +1 piercing wide
 // golden laser, no damage from enemies or holes. Then the meter restarts at 0 (and does not charge while boost is ready or running). -----
 function setReady() {
   G.boostReady = true; G.charge = G.boostNeed; G.readyAt = G.t; Sound.play('ready');
@@ -1775,7 +1778,8 @@ const holeXa = h => laneEdge(h.l0), holeXb = h => laneEdge(h.l1 + 1);
 function onCoveredHole() { return holes.some(h => G.pz >= h.z && G.pz <= h.z + h.len && G.px >= holeXa(h) && G.px <= holeXb(h)); }
 function activateBoost() {
   if (G.state !== 'play' || !G.boostReady || G.boostT > 0 || G.phase === 'finish') return false;
-  G.boostReady = false; G.charge = 0; G.boostT = G.boostLen; G.boostAt = G.t; G.boostHint = 0; bump('b_used');
+  const dur = G.boostLen + (G.boostBonus || 0); G.boostBonus = 0;
+  G.boostReady = false; G.charge = 0; G.boostT = G.boostMax = dur; G.boostAt = G.t; G.boostHint = 0; bump('b_used');
   FX.shake(12); FX.flash('#ffd24d', 0.45); FX.ring(G.px, G.pz + 1, '#ffd24d', 2.6); FX.ring(G.px, G.pz + 1, '#fff4b0', 1.6);
   FX.burst(G.px, G.pz + 1.2, '#ffd24d', 36, true); FX.pop(G.px, G.pz + 2.7, 'BOOST!', '#ffd24d', 1.7); Sound.play('boost');
   return true;
@@ -1815,7 +1819,8 @@ function volley() {
   const boost = G.boostT > 0, lasers = lasersFor(G.squad) + (boost ? 1 : 0), sp = Math.min(0.055, 0.34 / Math.max(1, lasers - 1));
   const tier = boost ? 4 : weaponTier();                  // tier 4 = boost: golden, wide, piercing
   for (let j = 0; j < lasers; j++) fireBullet(G.px + (j - (lasers - 1) / 2) * sp, rollDmg(), tier, jumpHeight());
-  for (let w = 1; w <= G.wings; w++) for (const sx of [-1, 1]) fireBullet(G.px + sx * 0.06, rollDmg() * 0.5, tier, jumpHeight(), sx * w * LANE_W / 0.45, w * LANE_W);   // wings: half-damage shots that really travel to the adjacent lane(s)
+  const wl = Math.min(G.wings, 2), wd = rollDmg() * wingDmgF();
+  for (let w = 1; w <= wl; w++) for (const sx of [-1, 1]) fireBullet(G.px + sx * 0.06, wd, tier, jumpHeight(), sx * w * LANE_W / 0.45, w * LANE_W);   // wings: side shots that travel to adjacent lane(s), scaling power past 2 lanes
   G.muzzle = 1; Sound.play('zap', panOf(G.px));
 }
 function updatePlayer(dt) {
@@ -1855,7 +1860,7 @@ const ROCKET_T = 10, RK_N = 16, ROCKET_SPEED = 60, SPLASH_RX = 0.6 * LANE_W, SPL
 const splashRX = () => (0.6 + 0.5 * G.wings) * LANE_W, splashMax = () => SPLASH_MAX + G.wings;
 const rockets = Array.from({ length: RK_N }, () => ({ on: false, x: 0, z: 0, yo: 0, dmg: 0, boost: false, aim: null, originX: 0, pl: 0, hits: [], cn: false }));
 const pods = [];
-const rocketRate = () => clamp(0.45 * fireEff0(), 0.9, 4.0) * (G.boostT > 0 ? BOOST_FIRE : 1);
+const rocketRate = () => clamp(0.45 * fireEff0(), 0.9, 4.0) * (G.boostT > 0 ? boostFireMul() : 1);
 const rocketDmg = () => 3 * rollDmg() * lasersFor(G.squad);
 function resetRockets() { for (const r of rockets) r.on = false; G.rockAcc = 0; }
 function planPod() { G.podPlan = G.practice ? G.ldist + rand(1200, 2200) : (Math.random() < 0.65 ? levelLen() * (G.level === 1 ? rand(0.3, 0.6) : rand(0.15, 0.7)) : -1); }
@@ -2002,9 +2007,10 @@ function startLevel(n) {
   G.level = n; G.phase = 'run'; G.ldist = 0; G.phaseT = 0; G.finish = null; G.supplied = false; G.curve = curvePlan(n, G.practice); extendCurves(G.curve, 700);
   G.llost = 0; G.lkills = 0; G.streak = 0; G.lbestMult = 1; G.lev = 0; G.jumpT = -1; G.jumpQ = false; G.hist = []; G.nextKind = null; G.nextAt = 12; G.shield = G.shieldMax;
   G.squad = 1; G.joinFrom = 0; G.effects.length = 0; G.gone.length = 0;            // EVERY level starts with one soldier: the squad is built again inside each level
-  G.boostT = 0; G.charge = 0; G.boostReady = false; G.boostAt = -9; G.readyAt = -9; G.boostEndAt = -9; G.boostHint = 0; G.pipAt = -9; G.lalien = 0;
-  G.charge = Math.min(G.boostHead || 0, G.boostNeed - 1);       // upgrade: a head start of 1-2 boost pips (never a free boost)
-  const U = G.util || {}; G.rushLeft = U.rush ? 2 : 0; G.openT = U.open ? 20 : 0; if (U.shield1) G.shield += 1; if (U.boostfull) setReady(); G.util = {}; G.squad = 1;      // one-level utility picks (taken once, for this level only)
+  G.boostT = 0; G.boostMax = G.boostLen; G.charge = 0; G.boostReady = false; G.boostAt = -9; G.readyAt = -9; G.boostEndAt = -9; G.boostHint = 0; G.pipAt = -9; G.lalien = 0;
+  const bh = G.boostHead || 0; G.boostBonus = Math.max(0, bh - G.boostNeed) * 2;
+  if (bh >= G.boostNeed) setReady(); else G.charge = bh;
+  const U = G.util || {}; G.rushLeft = U.rush ? 2 : 0; G.openT = U.open ? 20 : 0; if (U.shield1) G.shield += 1; if (U.boostfull && !G.boostReady) setReady(); G.util = {}; G.squad = 1;      // one-level utility picks (taken once, for this level only)
   enemies.length = 0; gates.length = 0; crates.length = 0; holes.length = 0; bumps.length = 0; pendingBlasts.length = 0; G.celebT = 0; G.bar = { n: 0, last: -9 }; G.tipBarrel = 0; G.tipRocket = 0; G.tipBump = 0; G.tipDrone = 0; G.lbump = 0; G.ldrone = 0; G.introD = -1e9; G.rocketT = 0; pods.length = 0; resetRockets(); planPod();
   for (const b of bullets) b.on = false;
   G.theme = themeFor(n); G.lopp = 0; G.banner = 'LEVEL ' + n + (G.theme ? ' \u00b7 ' + G.theme.name : ''); G.bannerBoss = false; G.bannerT = 1.0;
@@ -3457,9 +3463,9 @@ function applyGate(c, gx0) {
   const sq = G.squad;
   let txt = c.big, next = sq;
   if (c.type === 'add') { next = sq + c.v; if (G.rushLeft > 0) { G.rushLeft--; next += 2; FX.pop(G.px, G.pz + 2.6, '+2 RUSH', '#ffd24d', 1.3); } }
-  else if (c.type === 'sub') next = sq - Math.max(1, Math.ceil(c.v * STEADY[G.steady]));
+  else if (c.type === 'sub') next = sq - Math.max(1, Math.ceil(c.v * steadyMul(G.steady)));
   else if (c.type === 'mul') next = sq * c.v;
-  else if (c.type === 'div') { const keep = Math.max(1, Math.floor(sq / c.v)); next = sq - Math.ceil((sq - keep) * STEADY[G.steady]); }
+  else if (c.type === 'div') { const keep = Math.max(1, Math.floor(sq / c.v)); next = sq - Math.ceil((sq - keep) * steadyMul(G.steady)); }
   else if (c.type === 'fr_up' && fireEff0() >= G.fireCap - 0.01) {                       // already at the limit: score bonus, and the running buff is kept fresh
     award(50); txt = G.practice ? 'FIRE MAX' : 'FIRE MAX +50'; for (const e of G.effects) if (e.key === 'up') e.t = EFFECT_T;
   } else {
@@ -3574,7 +3580,7 @@ function updateCrates(dt) {
       if (v > 0) { Sound.play('good'); FX.flash('#3dff8a', 0.18); }
       else if (v < 0) { Sound.play('bad'); FX.shake(8); FX.flash('#ff3b5c', 0.25); }
       if (v > 0) bump('c_pos'); else if (v < 0) { bump('c_neg'); setCause('crate'); }
-      if (v !== 0) setSquad(G.squad + (v < 0 ? -Math.max(1, Math.ceil(-v * STEADY[G.steady])) : v));
+      if (v !== 0) setSquad(G.squad + (v < 0 ? -Math.max(1, Math.ceil(-v * steadyMul(G.steady))) : v));
       if (G.state !== 'play') return;
       continue;
     }
@@ -3964,7 +3970,7 @@ function drawStatusRow() {
   const lw0 = ctx.measureText(label).width, szq = lw0 > capW ? sz * capW / lw0 : sz;                        // a wide squad number (MAX, 3 digits) shrinks instead of pushing the score around
   ctx.font = '900 ' + szq * (pop + (G.hudDir > 0 ? 0.25 * k : 0)) + 'px ' + FONT; ctx.fillText(label, tx, ty);
   const x1 = P.x + ox + Math.max(szq * 1.1, Math.min(lw0, capW)) + F(14), x2 = P.x + P.w - 12;   // score block starts right after the squad number
-  const fe = fireEff(), fm = effMult() * (G.boostT > 0 ? BOOST_FIRE : 1), frTxt = fe.toFixed(1) + (narrow ? '' : '/s');                       // effective fire rate (base x active timed effects), right-aligned
+  const fe = fireEff(), fm = effMult() * (G.boostT > 0 ? boostFireMul() : 1), frTxt = fe.toFixed(1) + (narrow ? '' : '/s');                       // effective fire rate (base x active timed effects), right-aligned
   ctx.font = '900 ' + F(15) + 'px ' + FONT; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = G.boostT > 0 ? '#ffd24d' : fm > 1.001 ? '#3dff8a' : fm < 0.999 ? '#ff7a3d' : (fe >= 3 ? '#3dff8a' : '#ff7a3d');
   ctx.fillText(frTxt, x2, mid + 1); const fw = ctx.measureText(frTxt).width;
   drawIcon('bolt', x2 - fw - F(12), mid, F(16), ctx.fillStyle);
@@ -3974,11 +3980,15 @@ function drawStatusRow() {
     if (up) { ctx.moveTo(ax - au, mid + au * 0.7); ctx.lineTo(ax + au, mid + au * 0.7); ctx.lineTo(ax, mid - au * 0.9); } else { ctx.moveTo(ax - au, mid - au * 0.7); ctx.lineTo(ax + au, mid - au * 0.7); ctx.lineTo(ax, mid + au * 0.9); }
     ctx.closePath(); ctx.fill(); left -= F(14);
   }
-  if (G.shieldMax > 0 && left - F(20) - x1 >= F(46)) {                                      // shield glyph: lit when ready (also only with room)
+  if ((G.shieldMax > 0 || G.shield > 0) && left - F(20) - x1 >= F(46)) {                    // shield glyph: lit when ready, count when >1 max/active
     const sx = left - F(6), on = G.shield > 0, u = F(8);
     ctx.fillStyle = on ? '#19f0ff' : 'rgba(255,255,255,.3)'; ctx.beginPath();
     ctx.moveTo(sx - u, mid - u); ctx.lineTo(sx + u, mid - u); ctx.lineTo(sx + u, mid + u * 0.2); ctx.quadraticCurveTo(sx + u, mid + u, sx, mid + u * 1.3);
     ctx.quadraticCurveTo(sx - u, mid + u, sx - u, mid + u * 0.2); ctx.closePath(); ctx.fill();
+    if (G.shield > 1 || G.shieldMax > 1) {
+      ctx.font = '900 ' + F(10) + 'px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = on ? '#061324' : 'rgba(255,255,255,.75)'; ctx.fillText(String(G.shield), sx, mid + 1);
+    }
     left = sx - u - F(6);
   }
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';                                  // score + streak (line 1), level (line 2)
@@ -4289,7 +4299,7 @@ function drawBoostChip(kind, x, y, w, h) {               // gold: 'charge' = sli
     if (kind === 'ready') { ctx.fillStyle = pulse > 0.5 ? '#fff4b0' : gold; ctx.fillText('READY', x + w / 2, y + h - F(15)); }
     else {
       const bx = x + F(8), by = y + h - F(17), bw = F(20);
-      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = gold; ctx.fillRect(bx, by, bw * clamp(G.boostT / G.boostLen, 0, 1), 4);
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(bx, by, bw, 4); ctx.fillStyle = gold; ctx.fillRect(bx, by, bw * clamp(G.boostT / (G.boostMax || G.boostLen), 0, 1), 4);
       ctx.textAlign = 'left'; ctx.font = '800 ' + F(14) + 'px ' + FONT; ctx.fillStyle = '#fff4b0'; ctx.fillText(Math.ceil(G.boostT) + 's', bx + bw + F(4), by + 2);
     }
   }
