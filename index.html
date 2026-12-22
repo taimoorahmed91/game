@@ -558,7 +558,7 @@ function resetGame() {
   G.t = 0; G.scroll = 0; G.dist = 0; G.speed = BASE_SPEED; G.curve = null;
   G.score = 0; G.kills = 0; G.bonus = 0; G.banner = ''; G.bannerT = 0; G.resumeT = 0; G.laneMoved = false;
   G.lane = MID_LANE; G.px = G.pxPrev = laneX(MID_LANE); G.pz = G.pzT = G.pvk = G.pzPrev = 0; G.jumpT = -1; G.jumpQ = false; G.landAt = -9; G.tipJump = 0; G.squad = 1; G.fireRate = 3.6; G.fireAcc = 0;
-  G.fireCap = 7; G.dmgMul = 1; G.extraLasers = 0; G.shieldMax = 0; G.shield = 0;      // upgrades live only for this session's run
+  G.dmgMul = 1; G.extraLasers = 0; G.shieldMax = 0; G.shield = 0;      // upgrades live only for this session's run
   G.boostNeed = BOOST_KILLS; G.boostLen = BOOST_T; G.boostHead = 0; G.boostPow = 0; G.boostBonus = 0; G.boostMax = BOOST_T; G.wings = 0; G.pierceN = 0; G.steady = 0; G.util = {}; G.rushLeft = 0; G.openT = 0;
   G.themeBase = irand(0, THEMES.length - 1);                                          // which theme a run starts its rotation with
   G.rs = newStats(); G.ls = newStats(); G.cause = G.causeD = G.defeat = null; G.sumOpen = false; G.boardOpen = false;       // run stats start from zero on every new game / restart / home
@@ -910,8 +910,8 @@ const boostFireMul = () => BOOST_FIRE + 0.5 * (G.boostPow || 0);
 const n1 = x => (Math.round(x * 10) / 10).toFixed(1);
 const UPGRADES = {
   fire:    { name: 'Faster fire',  ok: () => true,
-             desc: () => 'Fire rate ' + n1(G.fireRate) + ' \u2192 ' + n1(G.fireRate + 0.8) + '/s (limit ' + n1(G.fireCap) + ' \u2192 ' + n1(G.fireCap + 0.8) + ')',
-             apply() { G.fireCap += 0.8; G.fireRate += 0.8; } },
+             desc: () => 'Fire rate ' + n1(G.fireRate) + ' \u2192 ' + n1(G.fireRate + 0.8) + '/s',
+             apply() { G.fireRate += 0.8; } },
   dmg:     { name: 'Stronger shots', ok: () => true,
              desc: () => 'Shot damage \u00d7' + G.dmgMul.toFixed(1) + ' \u2192 \u00d7' + (G.dmgMul + 0.2).toFixed(1) + ' (rockets too)',
              apply() { G.dmgMul += 0.2; } },
@@ -1752,11 +1752,11 @@ function fireBullet(x, dmg, tier, yo, vx, lim) {
 function lasersFor(n) { return clamp(Math.ceil(n / 12), 1, 6) + G.extraLasers; }
 function dmgPerLaser(n) { return G.dmgMul * (1 + n / 120); }              // grows smoothly with the squad
 // Fire-rate gates are TIMED (15s). G.fireRate is the permanent base (gates no longer change it; the "Faster fire" upgrade does).
-// Effective rate = base x product of active multipliers, limited by the cap and never below min(base, 1).
+// Effective rate = base x product of active multipliers, never below min(base, 1).
 // Rule: one effect per kind (buff / debuff). Taking the same kind again refreshes it to 15s and adds a stack (max 3).
 // A buff and a debuff run side by side. Pause freezes timers (update does not run); finishing a level clears them.
 const effMult = () => { let m = 1; for (const e of G.effects) m *= Math.pow(e.mult, e.stacks); return m; };
-function fireEff0() { const base = G.fireRate, r = Math.min(base * effMult(), G.fireCap); return Math.max(r, Math.min(base, 1)); }   // normal effective rate (no boost)
+function fireEff0() { const base = G.fireRate; return Math.max(base * effMult(), Math.min(base, 1)); }   // normal effective rate (no boost)
 function fireEff() { return fireEff0() * (G.boostT > 0 ? boostFireMul() : 1); }                                                  // boost may go above the normal cap
 // ----- BOOST: earned by KILLING ALIENS (weaver / teleporter / dancer; each dancer counts): BOOST_KILLS kills (down to 1 with "Faster boost";
 // further ranks boost fire rate) fill the meter, shown as pips. Nothing else charges it (not time, not other enemies, not the boss) and nothing takes it away:
@@ -2433,7 +2433,7 @@ function droneChoice() {                                // how many drones the n
 // needs REACT_T to react, then one lane change per LANE_T. A lane counts as blocked when the HP queued in it cannot be shot down in the
 // time available by PERMANENT firepower only (no timed buffs, no boost) with 25% headroom. -----
 const LANE_T = 0.2, REACT_T = 0.4, PIT_CLEAR = 44;
-const consDps = () => lasersFor(G.squad) * dmgPerLaser(G.squad) * Math.min(G.fireRate, G.fireCap);
+const consDps = () => lasersFor(G.squad) * dmgPerLaser(G.squad) * G.fireRate;
 function routeOk() {
   const items = [], dps = consDps();
   for (const e of enemies) {
@@ -2794,7 +2794,7 @@ const BL = () => Math.min(G.level, 6) - 1;                                  // b
 //   offense multiplier = damage x fire-rate x (1 + 0.25 per Spread level): permanent upgrades only (timed gate buffs never count).
 //   The square root means upgrades still shorten a fight clearly, but a fully upgraded squad no longer deletes a late boss in ~20 s.
 const bossRefSec = () => [12, 16, 24, 36, 48, 60][Math.min(G.level, 6) - 1] + 1.5 * (Math.min(G.level, 12) - Math.min(G.level, 6));
-const offMul = () => G.dmgMul * (Math.min(G.fireRate, G.fireCap) / 3.6) * (1 + 0.25 * G.wings);
+const offMul = () => G.dmgMul * (G.fireRate / 3.6) * (1 + 0.25 * G.wings);
 const bossHp = () => Math.round(Math.max(8.2 * bossRefSec(), refDps(G.squad) * bossRefSec()) * Math.sqrt(Math.max(1, offMul())));
 function dissolveResidual() {
   for (let i = enemies.length - 1; i >= 0; i--) { const e = enemies[i]; if (e.type !== 'boss') { FX.burst(e.x, e.z, ETYPE[e.type].col, 8, false); FX.ring(e.x, e.z, '#bfeaff', 0.8); enemies.splice(i, 1); } }
@@ -3441,7 +3441,6 @@ function makeGate(type, minAdd) {
   if (type === 'sub' && G.squad <= 2) type = 'fr_dn';                // a bad gate never wipes out a tiny squad
   if (type === 'div' && G.squad < 4) type = 'sub';
   if (type === 'mul' && G.squad >= 20) type = 'add';               // keep the squad from running away
-  if (type === 'fr_up' && fireEff0() >= G.fireCap - 0.01) type = 'add';   // never offer a fire-rate gate that would do nothing
   if (type === 'fr_dn' && fireEff0() <= Math.min(G.fireRate, 1) + 0.01) type = 'sub';
   const o = { type, good: !!GOOD[type], col: GCOL[type], v: 0, big: '', small: 'SQUAD', icon: 'man' };
   if (type === 'add') { o.v = Math.min(10, irand(minAdd || 1, 5) + Math.floor((LV(G.level) - 1) / 4)); o.big = '+' + o.v; }
@@ -3466,9 +3465,7 @@ function applyGate(c, gx0) {
   else if (c.type === 'sub') next = sq - Math.max(1, Math.ceil(c.v * steadyMul(G.steady)));
   else if (c.type === 'mul') next = sq * c.v;
   else if (c.type === 'div') { const keep = Math.max(1, Math.floor(sq / c.v)); next = sq - Math.ceil((sq - keep) * steadyMul(G.steady)); }
-  else if (c.type === 'fr_up' && fireEff0() >= G.fireCap - 0.01) {                       // already at the limit: score bonus, and the running buff is kept fresh
-    award(50); txt = G.practice ? 'FIRE MAX' : 'FIRE MAX +50'; for (const e of G.effects) if (e.key === 'up') e.t = EFFECT_T;
-  } else {
+  else {
     addEffect(c.type === 'fr_up' ? 1.2 : 0.8);                                         // temporary: 15s, see addEffect
     txt = 'FIRE ' + c.big.replace('-', '\u2212');
   }
