@@ -61,6 +61,17 @@ p{margin:6px 0}
 #start .menu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #start .menu .btn{padding:10px 8px;white-space:nowrap}
 @media (max-height:520px) and (min-width:560px){#start .menu{grid-template-columns:repeat(3,1fr)}#start .panel{max-width:540px}}
+/* squad role chooser (start + custom screens) */
+.roles{display:grid;grid-template-columns:repeat(4,minmax(max-content,1fr));gap:5px;margin:12px 0 0}
+.roles button{min-width:0;min-height:44px;padding:6px 6px;border-radius:12px;font:inherit;font-weight:900;font-size:calc(13px*var(--s));letter-spacing:0;white-space:nowrap;color:#dbe3ff;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.22);cursor:pointer;touch-action:manipulation}
+.roles button[data-r="none"]{padding-inline:14px}
+.roles button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.roles button.sel{border-color:var(--cyan);background:rgba(25,240,255,.14);color:#fff}
+@media (max-width:350px){.roles{grid-template-columns:repeat(2,minmax(max-content,1fr))}}
+.rolenote{margin:6px 0 0;min-height:2.7em;font-size:calc(13.5px*var(--s));line-height:1.35;color:#c9d3fb}
+.rolenote b{color:#fff}
+.retry{display:block;width:100%;margin:0 0 8px}
+.retryinfo{margin:-2px 0 8px;font-size:calc(13px*var(--s));color:#b4bfe8}
 /* custom start: level stepper + quick picks; the loadout screen (spend N-1 upgrade points) */
 .stepper{display:flex;align-items:center;justify-content:center;gap:14px;margin:8px 0 10px}
 .stepper button{width:56px;height:56px;border-radius:16px;font:inherit;font-size:30px;font-weight:900;line-height:1;color:#fff;background:rgba(25,240,255,.1);border:2px solid rgba(25,240,255,.5);cursor:pointer;touch-action:manipulation}
@@ -177,6 +188,7 @@ h2.win{background:linear-gradient(90deg,#fff3a0,#ffd24d 45%,#3dff8a);-webkit-bac
 @media (min-width:640px){.how{max-width:780px}.how ul{grid-template-columns:1fr 1fr}}
 @media (min-width:1000px){#complete .panel{max-width:640px}.card span{font-size:14px;line-height:1.3}.card b{font-size:16px}.card{min-height:52px;padding:8px 12px}#complete .stats{margin:8px 0 4px}#complete .stat b{font-size:24px}#complete .pick{margin:4px 0}}
 @media (max-height:520px){
+  .roles{margin-top:6px}.rolenote{min-height:0;font-size:12.5px}.retryinfo{display:none}
   .logo,#start .sub,#pause .sub,#pause .help,#over .help{display:none}
   #start .cta{margin-top:10px}.menu{margin-top:8px}.hint{margin-top:4px}
   .how li{padding:4px 10px}.how ul{gap:4px;margin:4px 0 6px}.how.panel{padding:10px 16px 8px}.how h2{font-size:22px;margin:0 0 0}.how .btn{padding:6px 24px;font-size:17px}
@@ -259,7 +271,9 @@ h2.win{background:linear-gradient(90deg,#fff3a0,#ffd24d 45%,#3dff8a);-webkit-bac
     <h1>Neon <br>Multiplier</h1>
     <p class="sub">Lead your squad down the road: pick the best gates, shoot aliens, beat the boss.</p>
     <button class="cta" id="btnStart">New Game</button>
-    <p class="hint">or press Enter</p>
+    <p class="hint">or press Enter &middot; R changes squad role</p>
+    <div class="roles" id="roles" role="group" aria-label="Squad role"></div>
+    <p class="rolenote" id="roleNote" aria-live="polite"></p>
     <div class="opts menu">
       <button class="btn alt" id="btnPractice">Practice</button>
       <button class="btn alt" id="btnCustom" title="Start from any level (1-20)">Custom</button>
@@ -318,9 +332,11 @@ h2.win{background:linear-gradient(90deg,#fff3a0,#ffd24d 45%,#3dff8a);-webkit-bac
     <p class="sub">Start from any level, 1 to 20.</p>
     <div class="stepper"><button id="cMinus" aria-label="Lower level">&minus;</button><b id="cNum">6</b><button id="cPlus" aria-label="Higher level">+</button></div>
     <div class="quick" id="cQuick"></div>
+    <div class="roles" id="rolesC" role="group" aria-label="Squad role" style="margin:0 0 4px"></div>
+    <p class="rolenote" id="roleNoteC" aria-live="polite"></p>
     <p class="sub" id="cInfo"></p>
     <div class="row2"><button class="btn" id="btnCNext">Choose upgrades</button><button class="btn alt" id="btnCBack">Back</button></div>
-    <p class="help">&larr; &rarr; or type a number &middot; Enter continues &middot; Esc back</p>
+    <p class="help">&larr; &rarr; or type a number &middot; R changes role &middot; Enter continues &middot; Esc back</p>
   </div>
 </div>
 <div class="screen" id="loadout">
@@ -394,8 +410,10 @@ h2.win{background:linear-gradient(90deg,#fff3a0,#ffd24d 45%,#3dff8a);-webkit-bac
       <div class="coach"><h3 id="oCoachH">Next time, try</h3><ul id="oTips"></ul><p class="cmp" id="oCmp"></p></div>
     </div>
     <div class="rb">
-      <div class="row2"><button class="btn" id="btnRestart">Restart</button><button class="btn alt" id="btnHomeO">Home</button><button class="btn alt" id="btnBoardO">Scoreboard</button></div>
-      <p class="help">Enter restarts &middot; H goes home</p>
+      <button class="btn retry" id="btnRetry">Retry level</button>
+      <p class="retryinfo" id="oRetryInfo"></p>
+      <div class="row2"><button class="btn alt" id="btnRestart">Fresh run</button><button class="btn alt" id="btnHomeO">Home</button><button class="btn alt" id="btnBoardO">Scoreboard</button></div>
+      <p class="help" id="oHelp">Enter retries the level &middot; H goes home</p>
     </div>
   </div>
 </div>
@@ -513,7 +531,7 @@ const G = { state: 'start', best: 0, custom: 0, customOpen: 0, victory: false, b
 //   (a piercing pass or a splash is never an extra hit), so it can never exceed 100%. A projectile stopped by the boss shield is a miss ("blocked").
 //   Wing shots (Spread) and BOOST lasers are left out of BOTH numbers: they are not aimed.
 // Soldiers lost are attributed to the cause that set G.cause just before the squad changed: enemy contact, red gates, pits, boss attacks, crates.
-const STAT_KEYS = ['shots', 'hits', 'blocked', 'kills', 'aliens', 'bosses', 'b_earned', 'b_used', 'b_wasted', 'g_good', 'g_bad', 'g_skip', 'g_fire', 'c_pos', 'c_neg', 'h_clear', 'h_fall', 'lost', 'lost_enemy', 'lost_gate', 'lost_hole', 'lost_boss', 'lost_crate', 'lost_barrel', 'lost_bump', 'bump_hit', 'bump_clear', 'drones', 'barrels', 'barrel_kills', 'rk_pick', 'rk_kills', 'rk_shots'];
+const STAT_KEYS = ['shots', 'hits', 'blocked', 'kills', 'aliens', 'bosses', 'b_earned', 'b_used', 'b_wasted', 'g_good', 'g_bad', 'g_skip', 'g_fire', 'c_pos', 'c_neg', 'h_clear', 'h_fall', 'lost', 'lost_enemy', 'lost_gate', 'lost_hole', 'lost_boss', 'lost_crate', 'lost_barrel', 'lost_bump', 'bump_hit', 'bump_clear', 'drones', 'barrels', 'barrel_kills', 'rk_pick', 'rk_kills', 'rk_shots', 'b_weak', 'b_miss'];
 const newStats = () => { const o = { peak: 1, streak: 0, byType: {} }; for (const k of STAT_KEYS) o[k] = 0; return o; };
 G.rs = newStats(); G.ls = newStats();
 const bump = (k, n) => { n = n === undefined ? 1 : n; G.rs[k] += n; G.ls[k] += n; };
@@ -557,11 +575,12 @@ const scoreNow = () => G.practice ? 0 : Math.floor(G.dist + G.bonus);
 function resetGame() {
   G.t = 0; G.scroll = 0; G.dist = 0; G.speed = BASE_SPEED; G.curve = null;
   G.score = 0; G.kills = 0; G.bonus = 0; G.banner = ''; G.bannerT = 0; G.resumeT = 0; G.laneMoved = false;
-  G.lane = MID_LANE; G.px = G.pxPrev = laneX(MID_LANE); G.pz = G.pzT = G.pvk = G.pzPrev = 0; G.jumpT = -1; G.jumpQ = false; G.landAt = -9; G.tipJump = 0; G.squad = 1; G.fireRate = 3.6; G.fireAcc = 0;
+  G.lane = MID_LANE; G.px = G.pxPrev = laneX(MID_LANE); G.pz = G.pzT = G.pvk = G.pzPrev = 0; G.jumpT = -1; G.jumpQ = false; G.jumpBufT = 0; G.landAt = -9; G.tipJump = 0; G.squad = 1; G.fireRate = 3.6; G.fireAcc = 0;
   G.dmgMul = 1; G.extraLasers = 0; G.shieldMax = 0; G.shield = 0;      // upgrades live only for this session's run
   G.boostNeed = BOOST_KILLS; G.boostLen = BOOST_T; G.boostHead = 0; G.boostPow = 0; G.boostBonus = 0; G.boostMax = BOOST_T; G.wings = 0; G.pierceN = 0; G.steady = 0; G.util = {}; G.rushLeft = 0; G.openT = 0;
   G.themeBase = irand(0, THEMES.length - 1);                                          // which theme a run starts its rotation with
   G.rs = newStats(); G.ls = newStats(); G.cause = G.causeD = G.defeat = null; G.sumOpen = false; G.boardOpen = false;       // run stats start from zero on every new game / restart / home
+  G.spec = 'none'; G.retry = 0; G.snap = null;                                         // squad role (applied by the start paths) / retry tag / level-start snapshot
   G.practice = false; G.pDiff = 1; G.diffOpen = false;                                // practice is always switched off by a reset
   G.custom = 0; G.customOpen = 0; G.victory = false;                                  // a reset is a normal run (Custom sets these after it)
   G.quitAsk = false; G.howOpen = false;                                               // 'Quit to home?' dialog / How-to-play panel are open
@@ -576,11 +595,11 @@ function resetGame() {
 let drag = null, last = 0, dbl = null;                  // dbl: the last COMPLETED tap, for double-tap = BOOST
 // Gestures: ONE pointer owns the movement drag (extra fingers are ignored; the JUMP button is separate). A tap = a pointer that goes up having
 // travelled < SWIPE_PX for < TAP_MS. Double-tap = two completed taps (decided on the second pointer UP) within DBL_MS and DBL_PX of each other.
-const SWIPE_PX = 12, TAP_MS = 250, DBL_MS = 320, DBL_PX = 80;
+const SWIPE_PX = 12, TAP_MS = 250, DBL_MS = 320, DBL_PX = 80, JUMP_BUF_T = 0.16;
 let ctrlHeld = false, ctrlClean = false;                // Ctrl alone = BOOST, decided on key UP and only if nothing else was pressed meanwhile
 const held = { up: false, down: false };               // forward / back keys
 const playerZ = () => G.pz;                            // the squad's current depth: every contact test uses this, never a fixed 0
-function releaseKeys() { held.up = held.down = false; G.pvk = 0; }          // also drops the movement momentum (no drifting through a pause)
+function releaseKeys() { held.up = held.down = false; G.pvk = 0; G.jumpBufT = 0; G.jumpQ = false; }          // also drops the movement momentum (no drifting through a pause)
 function moveLane(d) {
   if (G.state !== 'play') return;
   const n = clamp(G.lane + d, 0, LANES - 1);
@@ -597,13 +616,13 @@ const airborne = () => G.jumpT >= 0;
 function jumpHeight() { if (G.jumpT < 0) return 0; const u = G.jumpT / JUMP_T; return JUMP_H * 4 * u * (1 - u); }   // smooth arc, in road units
 function jump() {                                       // Space / tap / JUMP button: the whole squad jumps; no double jump
   if (G.state !== 'play') return;
-  if (G.jumpT >= 0) { if (G.jumpT > JUMP_T - 0.12) G.jumpQ = true; return; }     // a press just before landing is remembered (not a double jump)
-  G.jumpT = 0; G.jumpQ = false; Sound.play('jump', panOf(G.px)); FX.burst(G.px, G.pz, '#aab4e8', 6, false);
+  if (G.jumpT >= 0) { G.jumpBufT = JUMP_BUF_T; if (G.jumpT >= JUMP_T - JUMP_BUF_T) G.jumpQ = true; return; }     // short pre-landing input buffer (not a double jump)
+  G.jumpT = 0; G.jumpQ = false; G.jumpBufT = 0; Sound.play('jump', panOf(G.px)); FX.burst(G.px, G.pz, '#aab4e8', 6, false);
 }
 function land() {
   G.landAt = G.t; Sound.play('land', panOf(G.px));
   FX.burst(G.px, G.pz, '#aab4e8', 10, false); FX.ring(G.px, G.pz + 0.3, '#aab4e8', 0.8);   // dust puff
-  if (G.jumpQ) { G.jumpQ = false; jump(); }
+  if (G.jumpQ || G.jumpBufT > 0) { G.jumpQ = false; G.jumpBufT = 0; jump(); }
 }
 window.addEventListener('keydown', e => {
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault(); if (!e.repeat) { ctrlHeld = true; ctrlClean = true; } return; }   // armed: BOOST fires on key UP if Ctrl stayed alone
@@ -612,6 +631,10 @@ window.addEventListener('keydown', e => {
   if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); toggleFullscreen(); return; }                 // F = fullscreen (not used by any other control)
   if (G.sumOpen) { e.preventDefault(); if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'NumpadEnter') closeSum(); return; }      // practice summary: Enter / Esc = dashboard
   if (G.boardOpen) { e.preventDefault(); if (e.code === 'Escape' || e.code === 'Enter' || e.code === 'NumpadEnter') closeBoard(); return; }      // scoreboard: Esc / Enter = back
+  const rb = e.target && e.target.closest && e.target.closest('.roles button');                 // a focused role button: Enter / Space select it (never start the game, never fall through to the Custom keys)
+  if (rb && (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space')) { e.preventDefault(); if (!e.repeat) setRole(rb.dataset.r); return; }
+  if (G.customOpen === 1 && e.code === 'Tab') return;                                         // Custom level screen: Tab moves focus (role buttons, stepper, Back ...)
+  if (G.customOpen === 1 && (e.code === 'Enter' || e.code === 'NumpadEnter') && e.target && e.target.closest && e.target.closest('#custom button')) return;   // another focused Custom button: its own click
   if (G.customOpen) { e.preventDefault(); customKey(e); return; }                            // custom start: level screen / loadout screen
   if (G.diffOpen) {                                                                          // practice difficulty chooser: 1 / 2 / 3, Enter = Normal, Esc = back
     e.preventDefault();
@@ -635,10 +658,13 @@ window.addEventListener('keydown', e => {
   if (/^(Digit|Numpad)[1-3]$/.test(e.code)) { pickUpgrade(+e.code.slice(-1) - 1); return; }
   if (e.code === 'Enter' || e.code === 'NumpadEnter') {                         // Enter confirms: start, restart, resume, continue
     if (G.state === 'start') startGame();
-    else if (G.state === 'over' && performance.now() - G.overAt > 600) startGame();
+    else if (G.state === 'over' && performance.now() - G.overAt > 600) { if (canRetry()) retryLevel(); else startGame(); }      // Enter on defeat = retry the level (Fresh run is a button)
     else if (G.state === 'pause') togglePause();
     else if (G.state === 'complete') continueFromComplete();
   }
+});
+window.addEventListener('keydown', e => {                 // R = change squad role (dashboard only; the Custom screen handles its own keys)
+  if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && G.state === 'start' && !(G.sumOpen || G.boardOpen || G.customOpen || G.diffOpen || G.howOpen)) cycleRole();
 });
 window.addEventListener('keyup', e => {
   if (e.code === 'ControlLeft' || e.code === 'ControlRight') { e.preventDefault(); const clean = ctrlHeld && ctrlClean; ctrlHeld = ctrlClean = false; if (clean && G.state === 'play') activateBoost(); return; }
@@ -654,15 +680,17 @@ window.addEventListener('pointerdown', e => {
   if (G.state !== 'play') return;
   if (drag) return;                                       // one owning pointer: a second finger cannot take over (or overwrite) the drag
   ctrlClean = false;                                      // Ctrl + click is not a Ctrl tap
-  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lane: G.lane, pz: G.pzT, t0: performance.now(), maxd: 0, moved: false };
+  drag = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: e.clientX, lane: G.lane, pz: G.pzT, t0: performance.now(), maxd: 0, moved: false };
   if (cv.setPointerCapture) { try { cv.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
 });
 window.addEventListener('pointermove', e => {   // drag moves lane by lane, snapping to the nearest lane
   if (drag && e.pointerId === drag.id && G.state === 'play') {
     const dist = Math.hypot(e.clientX - drag.x, e.clientY - drag.y); drag.maxd = Math.max(drag.maxd, dist);
     if (dist > SWIPE_PX) { drag.moved = true; dbl = null; }                          // a swipe is not a tap, and it ends any tap sequence
-    const n = clamp(drag.lane + Math.round((e.clientX - drag.x) / (L.rh * LANE_W * 0.85)), 0, LANES - 1);
-    if (n !== G.lane) { G.lane = n; G.laneMoved = true; Sound.play('tick', panOf(laneX(n))); }
+    const step = Math.max(26, L.rh * LANE_W * 0.62);
+    const n = clamp(drag.lane + Math.round((e.clientX - drag.ax) / step), 0, LANES - 1);
+    if (n !== G.lane) { drag.ax += (n - drag.lane) * step; drag.lane = n; G.lane = n; G.laneMoved = true; Sound.play('tick', panOf(laneX(n))); }
+    if ((G.lane === 0 && e.clientX < drag.ax) || (G.lane === LANES - 1 && e.clientX > drag.ax)) drag.ax = e.clientX;
     const dy = e.clientY - drag.y, eff = Math.abs(dy) > SWIPE_PX ? dy - Math.sign(dy) * SWIPE_PX : 0;   // same dead zone as the tap limit: small wobble while swiping sideways is ignored
     if (eff !== 0 || drag.vert) {                         // vertical drag follows the finger: up = forward, continuous (the squad's depth speed is bounded in update)
       drag.vert = true;
@@ -704,8 +732,8 @@ function startGame() {
   const now = performance.now();
   if (now - G.startAt < 300) return;                   // ignore double triggers (pointer + click, key repeat)
   G.startAt = now;
-  if (G.state === 'over' && G.custom && customCfg) { const c = customCfg; G.startAt = 0; startCustom(c); return; }      // Restart after a Custom run repeats the same start level and loadout
-  Sound.unlock(); Sound.resume(); resetGame(); G.state = 'play'; clearDrag(); setScreen(null);
+  if (G.state === 'over' && G.custom && customCfg) { const c = Object.assign({}, customCfg, { alloc: Object.assign({}, customCfg.alloc) }); G.startAt = 0; startCustom(c); return; }      // Restart after a Custom run repeats the same start level and loadout
+  Sound.unlock(); Sound.resume(); resetGame(); applySpec(specPick); G.shield = G.shieldMax; G.snap = takeSnap(1); G.state = 'play'; clearDrag(); setScreen(null);
   Sound.play('start');                                  // bright 'ta-ta-taaa!' on every start and restart
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
@@ -783,7 +811,7 @@ function customNext() {
 }
 function renderLoadout() {
   const P = loadoutPoints(CU.level), left = P - allocSum(CU.alloc);
-  $('lSub').innerHTML = 'Level ' + CU.level + ' &middot; ' + (left > 0 ? '<b>' + left + '</b> of ' + P + ' points left' : 'all ' + P + ' points spent');
+  $('lSub').innerHTML = 'Level ' + CU.level + (specPick !== 'none' ? ' &middot; ' + ROLES[specPick].name + ' role' : '') + ' &middot; ' + (left > 0 ? '<b>' + left + '</b> of ' + P + ' points left' : 'all ' + P + ' points spent');
   $('lRows').innerHTML = LOADOUT.map(([k, name, desc], i) => { const c = CU.alloc[k] || 0, add = left > 0;
     return '<div class="lr"><button class="la' + (c ? ' on' : '') + '" data-k="' + k + '"' + (add ? '' : ' disabled') + '><i>' + (i + 1) + '</i><span><b>' + name + '</b>' + desc + '</span><u>' + (c ? '\u00d7' + c : '') + '</u></button>'
       + '<button class="lm" data-k="' + k + '" aria-label="Remove one ' + name + '"' + (c ? '' : ' disabled') + '>\u2212</button></div>'; }).join('');
@@ -799,7 +827,7 @@ function loadoutUndo() { const k = (CU.undo && CU.alloc[CU.undo]) ? CU.undo : LO
 function loadoutStart() {
   if (G.customOpen !== 2) return;
   const P = loadoutPoints(CU.level), left = P - allocSum(CU.alloc); if (left > 0) autoFill(CU.alloc, left);
-  startCustom({ level: CU.level, alloc: Object.assign({}, CU.alloc) });
+  startCustom({ level: CU.level, alloc: Object.assign({}, CU.alloc), spec: specPick });
 }
 function startCustom(cfg) {
   const now = performance.now();
@@ -807,12 +835,74 @@ function startCustom(cfg) {
   G.startAt = now; const n = clamp(cfg.level | 0, 1, MAX_LEVEL);
   Sound.unlock(); Sound.resume(); resetGame();           // a clean run: 1 soldier, default upgrades
   for (const [k] of LOADOUT) for (let i = 0; i < (cfg.alloc[k] || 0); i++) if (UPGRADES[k].ok()) UPGRADES[k].apply();
-  customCfg = { level: n, alloc: Object.assign({}, cfg.alloc) };
+  applySpec(cfg.spec || 'none');                         // the squad role comes on top of the loadout (bounded bonus + penalty)
+  customCfg = { level: n, alloc: Object.assign({}, cfg.alloc), spec: G.spec };
   startLevel(n); G.custom = n > 1 ? n : 0;               // startLevel(n > 1): no teaching tips, 1 soldier, shield / boost head start from the loadout
   G.state = 'play'; clearDrag(); setScreen(null);
   Sound.play('start');
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
 }
+// ===== SQUAD ROLES + ONE-TAP RETRY =====
+// A role is picked on the start screen (or the Custom screen) and applied once when a run starts, on top of the Custom loadout. Each gives one clear bonus and one bounded cost:
+//   Crowd  : +1 Wider-spread rank (2 side shots at half power, one lane either side)  | main shots -ROLE_CROWD_COST damage
+//   Boss   : +30% damage to bosses                                                    | -15% damage to everything else
+//   Guard  : +1 shield charge every level                                              | fire rate -0.6 / s
+// Retry: every real level start stores a frozen snapshot (upgrades, role, score, stats, the one-level utility picks BEFORE they are consumed). 'Retry level N' on the defeat
+// screen rebuilds exactly that: same level, same loadout / role / utilities; the failed attempt stays on the scoreboard and the retried run is tagged RETRY.
+const ROLE_BOSS = 1.3, ROLE_BOSS_COST = 0.85, ROLE_CROWD_COST = 0.1, ROLE_GUARD_COST = 0.6;
+const ROLES = {
+  none:  { name: 'Balanced', note: '<b>Balanced</b>: no bonus, no cost.' },
+  crowd: { name: 'Crowd',    note: '<b>Crowd</b>: +2 side shots (half power) hit the lanes next to you. Main shots do ' + Math.round(ROLE_CROWD_COST * 100) + '% less.' },
+  boss:  { name: 'Boss',     note: '<b>Boss hunter</b>: +' + Math.round((ROLE_BOSS - 1) * 100) + '% damage to bosses. ' + Math.round((1 - ROLE_BOSS_COST) * 100) + '% less to everything else.' },
+  guard: { name: 'Guard',    note: '<b>Guard</b>: +1 shield charge every level. Fire rate \u2212' + ROLE_GUARD_COST + '/s.' }
+};
+const ROLE_KEYS = Object.keys(ROLES);
+let specPick = 'none';                                   // the menu choice (memory only; survives Fresh run, Retry and Home)
+function renderRoles() {                                 // builds the buttons once, then only updates them: a focused button stays focused after a selection
+  for (const [a, b] of [['roles', 'roleNote'], ['rolesC', 'roleNoteC']]) {
+    const box = $(a);
+    if (!box.firstChild) box.innerHTML = ROLE_KEYS.map(k => '<button type="button" data-r="' + k + '">' + ROLES[k].name + '</button>').join('');
+    for (const bt of box.children) { const on = bt.dataset.r === specPick; bt.classList.toggle('sel', on); bt.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    $(b).innerHTML = ROLES[specPick].note;
+  }
+}
+function setRole(k) { if (ROLES[k]) { specPick = k; renderRoles(); } }
+function cycleRole() { setRole(ROLE_KEYS[(ROLE_KEYS.indexOf(specPick) + 1) % ROLE_KEYS.length]); }
+function applySpec(k) {                                  // called right after a clean reset (and before the level starts in Custom)
+  G.spec = ROLES[k] ? k : 'none';
+  if (G.spec === 'crowd') { G.wings++; G.dmgMul -= ROLE_CROWD_COST; }
+  else if (G.spec === 'guard') { G.shieldMax++; G.fireRate -= ROLE_GUARD_COST; }
+}
+const specMul = e => G.spec === 'boss' ? (e.type === 'boss' ? ROLE_BOSS : ROLE_BOSS_COST) : 1;
+const cloneStats = st => Object.assign({}, st, { byType: Object.assign({}, st.byType) });
+const SNAP_KEYS = ['fireRate', 'dmgMul', 'extraLasers', 'shieldMax', 'boostNeed', 'boostLen', 'boostHead', 'boostPow', 'wings', 'pierceN', 'steady', 'themeBase', 'dist', 'bonus', 'kills', 'spec', 't'];
+function takeSnap(n) {                                   // plain values + copies: nothing in a snapshot is shared with live state
+  const o = { level: n, util: Object.assign({}, G.util), rs: cloneStats(G.rs) }; for (const k of SNAP_KEYS) o[k] = G[k]; return o;
+}
+function canRetry() { return G.state === 'over' && !G.victory && !G.practice && !!G.snap; }
+function retryLevel() {
+  if (!canRetry()) return;
+  const now = performance.now(); if (now - G.startAt < 300) return;
+  G.startAt = now;
+  const sn = takeSnapCopy(G.snap), cu = G.custom;        // copy first: resetGame below replaces G.snap
+  Sound.unlock(); Sound.resume(); resetGame();
+  for (const k of SNAP_KEYS) G[k] = sn[k];
+  G.util = Object.assign({}, sn.util); G.rs = cloneStats(sn.rs);
+  startLevel(sn.level); G.custom = cu; G.retry = sn.level;
+  G.banner = 'RETRY \u00b7 LEVEL ' + sn.level + (G.theme ? ' \u00b7 ' + G.theme.name : ''); G.bannerBoss = false; G.bannerT = 1.2;
+  G.state = 'play'; clearDrag(); setScreen(null);
+  Sound.play('start');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+function takeSnapCopy(sn) { return Object.assign({}, sn, { util: Object.assign({}, sn.util), rs: cloneStats(sn.rs) }); }
+function fillRetry(win) {                                // results screen: Retry (same level, same start) is primary; the fresh run stays one clear tap away
+  const ok = !win && canRetry(), sn = G.snap, cfg = G.custom && customCfg;
+  $('btnRetry').style.display = ok ? '' : 'none'; $('oRetryInfo').style.display = ok ? '' : 'none';
+  if (ok) { $('btnRetry').textContent = 'Retry level ' + sn.level; $('oRetryInfo').textContent = 'Same start: level ' + sn.level + ', same upgrades' + (sn.spec !== 'none' ? ', ' + ROLES[sn.spec].name + ' role' : '') + '.'; }
+  $('btnRestart').textContent = win ? 'Play again' : 'Fresh run \u00b7 L' + (cfg ? cfg.level : 1);
+  $('oHelp').innerHTML = (ok ? 'Enter retries the level' : 'Enter starts a fresh run') + ' &middot; H goes home';
+}
+renderRoles();
 function customKey(e) {
   const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
   if (G.customOpen === 2) {
@@ -824,6 +914,7 @@ function customKey(e) {
     return;
   }
   if (e.code === 'Escape') closeCustom();
+  else if (e.code === 'KeyR') { if (!e.repeat) cycleRole(); }
   else if (enter) { if (!e.repeat) customNext(); }
   else if (e.code === 'ArrowLeft' || e.code === 'ArrowDown') { CU.buf = ''; setCustomLevel(CU.level - 1); }
   else if (e.code === 'ArrowRight' || e.code === 'ArrowUp') { CU.buf = ''; setCustomLevel(CU.level + 1); }
@@ -864,6 +955,7 @@ function recordRun(score, cause) {
   const d = new Date(), p2 = n => (n < 10 ? '0' : '') + n;
   const e = { id: ++boardSeq, score: Math.max(0, Math.floor(score)), level: G.level, peak: G.rs.peak, acc: accOf(G.rs), aliens: G.rs.aliens, t: G.t, cause, at: p2(d.getHours()) + ':' + p2(d.getMinutes()) };
   if (G.custom) e.custom = G.custom;                          // Custom run: tagged on the board
+  if (G.retry) e.retry = G.retry;                             // a retried level: tagged so it never passes for a clean run
   board.push(e); return e;
 }
 const rankText = e => { const n = board.length; return n === 1 ? 'First run this session' : '<b>#' + (boardSorted().indexOf(e) + 1) + '</b> of ' + n + ' this session'; };
@@ -871,7 +963,7 @@ function boardRow(e, rank, latest, best) {
   return '<li class="br' + (latest ? ' latest' : '') + (best ? ' best' : '') + '"><span class="rk">' + rank + '</span>'
     + '<b class="sc">' + e.score + (latest ? '<em class="tg tn">NEW</em>' : '') + (best ? '<em class="tg tb">BEST</em>' : '') + '</b>'
     + '<span class="lv">L' + e.level + '</span>'
-    + '<span class="sec"><span class="c pk" data-l="Peak">' + e.peak + '</span><span class="c ac" data-l="Acc.">' + (e.acc === null ? '\u2014' : e.acc + '%') + '</span><span class="c al" data-l="Aliens">' + e.aliens + '</span><span class="c tm" data-l="Time">' + fmtTime(e.t) + '</span><span class="c df">' + (e.custom ? '<em class="tg tc">CUSTOM L' + e.custom + '</em>' : '') + e.cause + '</span></span>'
+    + '<span class="sec"><span class="c pk" data-l="Peak">' + e.peak + '</span><span class="c ac" data-l="Acc.">' + (e.acc === null ? '\u2014' : e.acc + '%') + '</span><span class="c al" data-l="Aliens">' + e.aliens + '</span><span class="c tm" data-l="Time">' + fmtTime(e.t) + '</span><span class="c df">' + (e.custom ? '<em class="tg tc">CUSTOM L' + e.custom + '</em>' : '') + (e.retry ? '<em class="tg tc">RETRY</em>' : '') + e.cause + '</span></span>'
     + '<span class="at">' + e.at + '</span></li>';
 }
 function renderBoard() {
@@ -1004,6 +1096,8 @@ $('cMinus').addEventListener('click', e => { e.currentTarget.blur(); CU.buf = ''
 $('cPlus').addEventListener('click', e => { e.currentTarget.blur(); CU.buf = ''; setCustomLevel(CU.level + 1); });
 $('cQuick').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && G.customOpen === 1) { CU.buf = ''; setCustomLevel(+b.dataset.n); } });
 $('lRows').addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) loadoutAdd(b.dataset.k, b.classList.contains('lm') ? -1 : 1); });
+for (const id of ['roles', 'rolesC']) $(id).addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b) setRole(b.dataset.r); });
+$('btnRetry').addEventListener('click', e => { e.currentTarget.blur(); retryLevel(); });
 $('btnLStart').addEventListener('click', e => { e.currentTarget.blur(); loadoutStart(); });
 $('btnLAuto').addEventListener('click', e => { e.currentTarget.blur(); const left = loadoutPoints(CU.level) - allocSum(CU.alloc); if (left > 0) { autoFill(CU.alloc, left); renderLoadout(); } });
 $('btnLBack').addEventListener('click', e => { e.currentTarget.blur(); G.customOpen = 1; renderCustom(); setScreen('custom'); });
@@ -1746,7 +1840,7 @@ let bulletCursor = 0;
 function fireBullet(x, dmg, tier, yo, vx, lim) {
   for (let k = 0; k < BULLET_N; k++) {
     const b = bullets[(bulletCursor + k) % BULLET_N];
-    if (!b.on) { b.on = true; b.main = !vx && tier !== 4; b.cn = false; if (b.main) bump('shots'); b.x = x; b.z = G.pz + 0.4; b.dmg = dmg; b.tier = tier; b.yo = yo || 0; b.pierce = tier === 4; b.hits.length = 0; b.originX = x; b.vx = vx || 0; b.lim = lim || 0; b.pl = tier === 4 ? 0 : G.pierceN; b.aim = (tier === 4 || vx) ? null : aimCandidate(x); bulletCursor = (bulletCursor + k + 1) % BULLET_N; return; }
+    if (!b.on) { b.on = true; b.main = !vx && tier !== 4; b.cn = false; b.bm = false; b.mb = null; if (b.main) bump('shots'); b.x = x; b.z = G.pz + 0.4; b.dmg = dmg; b.tier = tier; b.yo = yo || 0; b.pierce = tier === 4; b.hits.length = 0; b.originX = x; b.vx = vx || 0; b.lim = lim || 0; b.pl = tier === 4 ? 0 : G.pierceN; b.aim = (tier === 4 || vx) ? null : aimCandidate(x); bulletCursor = (bulletCursor + k + 1) % BULLET_N; return; }
   }
 }
 function lasersFor(n) { return clamp(Math.ceil(n / 12), 1, 6) + G.extraLasers; }
@@ -1944,9 +2038,10 @@ function updateBullets(dt) {
     if (b.vx) { b.x += b.vx * dt; if (Math.abs(b.x - b.originX) >= b.lim) b.vx = 0; }               // wing shots drift sideways, then fly straight
     if (b.yo > 0.001) b.yo *= Math.max(0, 1 - 9 * dt);                                  // a shot fired in the air drops to body height at once (it is drawn where it can hit)
     b.z += BULLET_SPEED * dt;
-    if (b.z > ZMAX * 0.95) { b.on = false; continue; }
+    if (b.z > ZMAX * 0.95) { if (b.mb) bossMissConfirm(b); b.on = false; continue; }
     b.rise = airDrones.length ? shotRise(b, 0.2 + b.yo, b.z + BULLET_LEN) : 0;
     if (hitTarget(b)) { b.on = false; if (G.state !== 'play') return; }
+    else if (b.main && !b.bm) bossMissCheck(b);
   }
 }
 const tierCount = [0, 0, 0, 0, 0];
@@ -2001,11 +2096,12 @@ function shuffled(n) {
   return a;
 }
 function startLevel(n) {
+  if (!G.practice) G.snap = takeSnap(n); bfbAt.block = bfbAt.weak = bfbAt.miss = -9;      // retry snapshot (taken BEFORE this level consumes its utility picks) + boss-feedback limiter reset
   if (n === 1) { tipsDone = false; holeTipSeen = false; boostHintSeen = false; barrelTipSeen = false; rocketTipSeen = false; bumpTipSeen = false; droneTipSeen = false; } else tipsDone = true;      // teaching happens in level 1 of a run only (resetGame -> startLevel(1) re-arms it)
   dbl = null; G.tips = pickTips(n); G.tipT = 0; G.tipJump = 0; G.readyNoticeSeen = false; G.boostHintDur = 0; G.hitStop = 0; G.aimTarget = null;
   G.ls = newStats();                                                                // level subtotals restart with every level
   G.level = n; G.phase = 'run'; G.ldist = 0; G.phaseT = 0; G.finish = null; G.supplied = false; G.curve = curvePlan(n, G.practice); extendCurves(G.curve, 700);
-  G.llost = 0; G.lkills = 0; G.streak = 0; G.lbestMult = 1; G.lev = 0; G.jumpT = -1; G.jumpQ = false; G.hist = []; G.nextKind = null; G.nextAt = 12; G.shield = G.shieldMax;
+  G.llost = 0; G.lkills = 0; G.streak = 0; G.lbestMult = 1; G.lev = 0; G.jumpT = -1; G.jumpQ = false; G.jumpBufT = 0; G.hist = []; G.nextKind = null; G.nextAt = 12; G.shield = G.shieldMax;
   G.squad = 1; G.joinFrom = 0; G.effects.length = 0; G.gone.length = 0;            // EVERY level starts with one soldier: the squad is built again inside each level
   G.boostT = 0; G.boostMax = G.boostLen; G.charge = 0; G.boostReady = false; G.boostAt = -9; G.readyAt = -9; G.boostEndAt = -9; G.boostHint = 0; G.pipAt = -9; G.lalien = 0;
   const bh = G.boostHead || 0; G.boostBonus = Math.max(0, bh - G.boostNeed) * 2;
@@ -2134,7 +2230,7 @@ function pickEncounter() {
   const goal = G.level === 1 ? 4 : 6, heavy2 = h.length >= 2 && HEAVY[last] && HEAVY[h[h.length - 2]];     // boost carriers: a steady supply of aliens, spread over the level
   if (last !== 'aliens' && !heavy2 && G.lopp < goal * lvlProg() * 1.15 - 0.2 && G.ldist < levelLen() - 200) return 'aliens';      // opportunities = aliens PRESENTED and reachable, not just spawned
   const early = lvlProg() < 0.4;                                                          // first part of a level: more recruit gates and crates (you start from 1)
-  const w = { gates: Math.max(4, 14 - 1.8 * (lv - 1)) * (early ? 1.7 : 1), crates: G.squad <= 3 ? 0 : early ? 8 : 5, few: 16, swarm: 22, tank: lv >= 2 ? 9 : 0, aliens: G.lopp > goal * lvlProg() + 3 ? 0 : lv >= 2 ? 11 : 7, wall: (lv >= 2 && dpsNow() >= 12) ? 6 + 4 * (lv - 2) : 0, guarded: lv >= 2 ? 11 : 0, recovery: low ? 8 : 3,
+  const w = { gates: Math.max(4, 14 - 1.8 * (lv - 1)) * (early ? 1.7 : 1), crates: G.squad <= 3 ? 0 : early ? 8 : 5, few: 16, swarm: 22, tank: lv >= 2 ? 9 : 0, aliens: G.lopp > goal * lvlProg() + 3 ? 0 : lv >= 2 ? 11 : 7, wall: (lv >= 2 && dpsNow() >= 12) ? 6 + 4 * (lv - 2) : 0, guarded: low ? 0 : (lv >= 2 ? 12 : (G.lev >= 5 && G.squad >= 6 ? 7 : 0)), recovery: low ? 8 : 3,
     hole: (G.ldist < levelLen() - 160 && last !== 'hole' && last !== 'bump' && spawnZoneFree(ZMAX - 40) && !(tipLv() === 1 && !holeTipSeen && G.ldist - G.introD < INTRO_GAP)) ? (lv >= 2 ? 9 : G.level === 1 && !holeTipSeen && !G.practice ? 12 : 6) : 0,
     bump: bumpAllowed(last) ? (G.practice ? 7 : lv >= 2 ? 13 : 5) : 0 };
   const th = themeFor(G.level); if (th) for (const k in th.w) if (w[k]) w[k] *= th.w[k];                               // the level's theme re-weights the deck
@@ -2178,10 +2274,13 @@ function runEncounter(kind) {                           // returns the distance 
     const two = (G.practice ? lv >= 3 : lv >= 2) && Math.random() < 0.15 + 0.07 * Math.min(lv, 6), wl = two ? 2 : 1, l0 = irand(0, LANES - wl);
     spawnBump(l0, l0 + wl - 1); G.lbump++; gap = 58;
   }
-  else if (kind === 'guarded') {                        // the better gate is guarded: shoot through, take the other gate, or skip in the middle
-    spawnGatePair(false, ZMAX); const g = gates[gates.length - 1];
-    const val = c => c.good ? (c.type === 'mul' ? 3 : c.type === 'add' ? 2 : 1) : 0, from = val(g.sides[0]) >= val(g.sides[1]) ? 0 : LANES - HALF;
-    for (let ln = from; ln < from + HALF; ln++) { const z = ZMAX - 8 + rand(0, 3); if (Math.random() < 0.4) heavy(ln, z, 0.9); else spawnEnemy('grunt', ln, z, hp(0.55)); }
+  else if (kind === 'guarded') {                        // risk-reward route: clear safe side (modest reward) vs guarded risk side (larger payoff), plus open middle skip
+    spawnRiskRewardPair(ZMAX); const g = gates[gates.length - 1];
+    const from = g.riskSide === 0 ? 0 : LANES - HALF;
+    for (let ln = from; ln < from + HALF; ln++) {
+      const z = ZMAX - 8 + rand(0, 3);
+      if (lv >= 2 && Math.random() < 0.4) heavy(ln, z, 0.85); else spawnEnemy('grunt', ln, z, hp(lv === 1 ? 0.42 : 0.55));
+    }
     gap = 58;
   } else if (kind === 'wall') {                         // one enemy in every lane; ONE lane is the budgeted breakthrough (a plain grunt with the lowest HP: it looks weaker)
     const bl = irand(0, LANES - 1);
@@ -2276,19 +2375,40 @@ function killEnemy(e) {
   if (big) dissolveMinions();                              // the boss is gone: its minions dissolve (no attack outlives it)
   enemies.splice(enemies.indexOf(e), 1);
 }
+const bfbAt = { block: -9, weak: -9, miss: -9 };
+const BFB = { block: { gap: 0.9, txt: 'BLOCKED', col: '#9cc6e8', slot: 0 }, weak: { gap: 0.8, txt: 'WEAK HIT', col: '#ffd24d', slot: 1 }, miss: { gap: 1.6, txt: 'MISS', col: '#a9a3d0', slot: 2 } };
+function bossFb(k, x, z) {                               // one small word per kind, rate limited (never one per bullet); no screen flash, no shake
+  const f = BFB[k]; if (G.t - bfbAt[k] < f.gap) return; bfbAt[k] = G.t;
+  const bo = bossAlive(); if (bo) z = bo.z - 0.6;                  // one shared depth for all three callouts, so their stacked lines line up
+  FX.pop(x, z, f.txt, f.col, 0.75, f.slot); if (k === 'weak') FX.ring(x, z, '#ffd24d', 0.4);
+}
+// MISS is decided in two steps. (1) Passing the settled boss beside its body only marks the shot as a CANDIDATE (b.mb = that boss). (2) It becomes a MISS only when the shot
+// expires naturally (flies off the far end) with zero hits of any kind (enemy, minion, crate, pierce passes included) and the same boss is still the live, settled boss.
+// fireBullet() clears the candidate, so a recycled or reset bullet never carries one over.
+function bossMissCheck(b) {
+  const e = bossAlive(); if (!e || !e.hold || e.dead || b.z <= e.z + 1.5) return;
+  b.bm = true; if (b.cn || b.hits.length || Math.abs(b.x - e.x) < bodyHW(e) + 0.03) return;
+  b.mb = e; b.mx = b.x; b.mz = e.z;
+}
+function bossMissConfirm(b) {                            // called when a shot flies off the end of the road
+  const e = b.mb; b.mb = null;
+  if (!e || !b.main || b.cn || b.hits.length || G.state !== 'play' || e !== bossAlive() || !e.hold || e.dead || e.dying) return;
+  bump('b_miss'); bossFb('miss', b.mx, b.mz - 0.6);
+}
 function damageEnemy(e, b) {                              // returns false when the boss shield blocked the shot (or the target is already dead)
   if (e.dead || e.fuse) return false;
   const q = !b.blast, iz = b.iz !== undefined ? b.iz : e.z;  // a barrel blast hits many things at once: no per-hit sounds / sparks; iz = where the shot touched the sprite
-  if (e.type === 'boss' && bossShielded(e) && Math.abs(b.x - e.weakX) > WEAK_HW) { e.flash = Math.max(e.flash, 0.3); e.hitAt = G.t; e.hitX = b.x; e.hitZ = iz; e.domeHit = true; if (q) { FX.hit(b.x, iz, '#8fd8ff'); Sound.play('hit'); } if (b.main) bump('blocked'); return false; }       // shield: only the glowing lane gets through
+  if (e.type === 'boss' && bossShielded(e) && Math.abs(b.x - e.weakX) > WEAK_HW) { e.flash = Math.max(e.flash, 0.3); e.hitAt = G.t; e.hitX = b.x; e.hitZ = iz; e.domeHit = true; if (q) { FX.hit(b.x, iz, '#8fd8ff'); Sound.play('bossBlock', panOf(e.x)); bossFb('block', b.x, iz); } if (b.main) bump('blocked'); return false; }       // shield: only the glowing lane gets through
   e.flash = 1; e.hitAt = G.t; e.hitX = b.x; e.hitZ = iz; e.domeHit = false;
+  const dm = b.dmg * specMul(e), wk = e.type === 'boss' && bossShielded(e); if (wk && b.main) bump('b_weak');      // dm: damage after the squad role; wk: a shielded boss hit at the weak point
   if (e.armor > 0) {                                     // armored: the front shield takes the hit, the body only a chip (20%)
-    e.armor -= b.dmg; e.hp -= b.dmg * 0.2;
+    e.armor -= dm; e.hp -= dm * 0.2;
     if (q) FX.hit(b.x, iz, '#bfeaff');
     if (e.armor <= EPS) {
       e.armor = 0; FX.plateBreak(e.x, e.z); FX.pop(e.x, e.z, 'BROKEN', '#bfeaff', 1); Sound.play('armorClang', panOf(e.x));      // shards + flying plate pieces + metallic clang
     } else if (q) Sound.play('hit', panOf(e.x));
   } else {
-    e.hp -= b.dmg; if (q) { FX.hit(b.x, iz, e.type === 'boss' && bossShielded(e) ? '#ffffff' : ETYPE[e.type].col, e.type === 'boss' && bossShielded(e) ? 0.55 : (e.drone && e.h > 0.05) ? bodyH(e) - 0.15 : undefined); Sound.play('hit', panOf(e.x)); }   // weak-point hit: the spark pops at the glowing slot
+    e.hp -= dm; if (q) { FX.hit(b.x, iz, e.type === 'boss' && bossShielded(e) ? '#ffffff' : ETYPE[e.type].col, e.type === 'boss' && bossShielded(e) ? 0.55 : (e.drone && e.h > 0.05) ? bodyH(e) - 0.15 : undefined); Sound.play(wk ? 'weakHit' : 'hit', panOf(e.x)); if (wk) bossFb('weak', b.x, iz); }   // weak-point hit: the spark pops at the glowing slot, with its own sound + word
   }
   if (e.hp <= EPS) { if (e.type === 'barrel') armBarrel(e, 0); else killEnemy(e); }
   return true;
@@ -2570,27 +2690,35 @@ function shotReach(b, e) {                                // does this laser (ta
   if (fd > 0) { if (b.z + BULLET_LEN >= e.z - fd && b.z <= e.z + 1.4) { b.iz = e.z - fd; return true; } return false; }
   if (Math.abs(b.z - e.z) < 1.4) { b.iz = e.z; return true; } return false;
 }
-function hitPierce(b) {                                  // boost lasers: wide, go through up to 4 things, each is hit once
+function hitPierce(b) {                                  // boost lasers: pierce ordinary targets, but stop at the boss or its shield
+  const boss = enemies.find(e => e.type === 'boss' && e.solid !== false && Math.abs(b.x - e.x) < bodyHW(e) + 0.13 && shotReach(b, e));
+  const stopZ = boss ? b.iz : Infinity;
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (e.solid !== false && Math.abs(b.x - e.x) < bodyHW(e) + 0.13 && b.hits.indexOf(e) < 0 && shotReach(b, e)) { b.hits.push(e); damageEnemy(e, b); }
+    if (e !== boss && e.solid !== false && Math.abs(b.x - e.x) < bodyHW(e) + 0.13 && b.hits.indexOf(e) < 0 && shotReach(b, e) && b.iz < stopZ) { b.hits.push(e); damageEnemy(e, b); }
   }
   for (let i = crates.length - 1; i >= 0; i--) {
     const c = crates[i];
-    if (Math.abs(b.z - c.z) < 1.4 && Math.abs(b.x - c.x) < 0.28 && b.hits.indexOf(c) < 0) { b.hits.push(c); damageCrate(c, b); }
+    if (c.z < stopZ && Math.abs(b.z - c.z) < 1.4 && Math.abs(b.x - c.x) < 0.28 && b.hits.indexOf(c) < 0) { b.hits.push(c); damageCrate(c, b); }
   }
+  if (boss) { b.iz = stopZ; damageEnemy(boss, b); return true; }
   return b.hits.length >= 4;
 }
 function hitTarget(b) {   // one test across enemies AND crates: the nearest thing in the laser's path takes the hit
   if (b.pierce) return hitPierce(b);
   let best = null, bz = 1e9, isEnemy = false; const hs = b.hits && b.hits.length ? b.hits : null;
   let iz = 0;
-  for (const e of enemies) if (e.solid !== false && Math.abs(b.x - e.x) < bodyHW(e) + 0.03 && e.z < bz && !(hs && hs.indexOf(e) >= 0) && shotReach(b, e)) { best = e; bz = e.z; isEnemy = true; iz = b.iz; }
+  for (const e of enemies) {
+    if (e.solid === false || Math.abs(b.x - e.x) >= bodyHW(e) + 0.03 || (hs && hs.indexOf(e) >= 0) || !shotReach(b, e)) continue;
+    const contactZ = e.type === 'boss' ? b.iz : e.z;
+    if (contactZ < bz || (contactZ === bz && e.type === 'boss')) { best = e; bz = contactZ; isEnemy = true; iz = b.iz; }
+  }
   for (const c of crates) if (Math.abs(b.z - c.z) < 1.4 && Math.abs(b.x - c.x) < 0.18 && c.z < bz && !(hs && hs.indexOf(c) >= 0)) { best = c; bz = c.z; isEnemy = false; }
   if (!best) return false;
   b.iz = isEnemy ? iz : undefined;                       // where the spark appears: the visible contact point
   let landed = true; if (isEnemy) landed = damageEnemy(best, b) !== false; else damageCrate(best, b);
   if (landed && b.main && !b.cn) { b.cn = true; bump('hits'); }                          // a bullet connects once, however many things it pierces
+  if (isEnemy && best.type === 'boss') return true;                            // the body and shield both stop the laser
   if (b.pl > 0) { b.hits.push(best); b.pl--; b.dmg *= 0.6; return false; }      // Piercing core: the shot goes on (60% damage), each target is hit once
   return true;
 }
@@ -2902,6 +3030,8 @@ function coachTips(st, d, o) {
   if (st.lost_gate >= (o.practice ? 6 : 8) && st.lost_gate * 4 >= st.lost) add('gate', 'You lost ' + st.lost_gate + ' soldiers to red gates: the middle lane skips a pair.');
   if (st.h_fall >= 2) add('pit', plural(st.h_fall, 'pit fall') + ': press Space just before the hazard stripes end.');
   if (!o.practice && st.b_wasted >= 1) add('boost', 'BOOST was ready and unused ' + plural(st.b_wasted, 'time') + ': use it before the boss.');
+  if (st.blocked >= 8 && st.b_weak * 3 < st.blocked) add('shield', 'The boss shield blocked ' + st.blocked + ' shots: line up with the glowing lane while it is up.');
+  if (st.b_miss >= 10) add('bmiss', plural(st.b_miss, 'shot') + ' missed the boss: stay in a lane that faces it.');
   if (acc !== null && acc < 45) add('acc', 'Accuracy ' + acc + '%: stay in one lane longer so your shots connect.');
   if ((o.time || 0) >= (o.practice ? 30 : 45) && st.aliens <= 2) add('alien', (st.aliens === 0 ? 'No aliens down' : 'Only ' + plural(st.aliens, 'alien') + ' down') + ': they carry BOOST, aim for the golden core.');
   if (st.bump_hit >= 2 && st.lost_bump * 100 >= 20 * st.lost) add('bump', plural(st.bump_hit, 'road bump') + ' hit: press Space just before a bump, or slide into a free lane.');
@@ -2947,7 +3077,8 @@ function fillLevelRow(ls) { const a = accOf(ls); $('cRow').innerHTML = '<span>Ac
 function overHeader(win) {                               // the shared results screen: Game over (red) or Victory (gold / green); the Custom tag
   $('oTitle').textContent = win ? 'Victory!' : 'Game over'; $('oTitle').className = win ? 'win' : 'bad';
   $('oCauseL').textContent = win ? 'Result' : 'Cause of defeat'; $('oCauseBox').className = win ? 'cause win' : 'cause'; $('oCoachH').textContent = win ? 'To go even further' : 'Next time, try';
-  $('oMode').textContent = G.custom ? 'Custom (from L' + G.custom + ')' : '';
+  $('oMode').textContent = [G.custom ? 'Custom (from L' + G.custom + ')' : '', G.retry ? 'Retry of L' + G.retry : '', G.spec !== 'none' ? ROLES[G.spec].name + ' role' : ''].filter(Boolean).join(' \u00b7 ');
+  fillRetry(win);
 }
 function winRun() {                                      // level MAX_LEVEL cleared: the run is won (shown once, results like game over but celebratory)
   if (G.victory) return;
@@ -3458,6 +3589,16 @@ function spawnGatePair(first, z) {
   else { b = makeGate(pick(goods)); for (let i = 0; i < 6 && b.type === a.type; i++) b = makeGate(pick(goods)); }
   gates.push({ z: z === undefined ? ZMAX : z, sides: Math.random() < 0.5 ? [a, b] : [b, a], used: false, flash: 0, hit: -1 });
 }
+function spawnRiskRewardPair(z) {                       // safe side = clear modest reward; risk side = guarded higher payoff; middle lane = optional skip
+  const safe = G.squad >= 5 && Math.random() < 0.3 ? makeGate('fr_up') : makeGate('add', 2);
+  if (safe.type === 'add') { safe.v = Math.min(safe.v, 3); safe.big = '+' + safe.v; }
+  safe.route = 'safe';
+  const risk = G.squad < 20 ? makeGate('mul') : makeGate('add', 5);
+  if (risk.type === 'add') { risk.v = Math.min(10, Math.max(6, (safe.v || 3) + 3)); risk.big = '+' + risk.v; }
+  risk.route = 'risk';
+  const riskSide = Math.random() < 0.5 ? 0 : 1, sides = riskSide === 0 ? [risk, safe] : [safe, risk];
+  gates.push({ z: z === undefined ? ZMAX : z, sides, used: false, flash: 0, hit: -1, route: true, riskSide });
+}
 function applyGate(c, gx0) {
   const sq = G.squad;
   let txt = c.big, next = sq;
@@ -3550,6 +3691,13 @@ function drawGate(g) {
       ctx.strokeStyle = 'rgba(8,4,28,.85)'; ctx.fillStyle = '#fff';
       drawIcon(c.icon, cx, Y - h * 0.78, Math.min(fs * 0.72, fl * 0.64), '#fff');
       drawFitLabel(c.big, cx, Y - h * 0.38, fl, true);
+    }
+    if (c.route && h > 22) {                                                                  // risk-reward route badge above gate top
+      const isRisk = c.route === 'risk', tag = isRisk ? 'RISK' : 'SAFE', bCol = isRisk ? '#ffb02e' : '#3dff8a';
+      const bf = clamp(h * 0.2, 10, 16), bw = Math.min(w * 0.78, bf * 3.8), bh = bf * 1.45, by = Y - h - bh - Math.max(2, u * 0.03);
+      rr(cx - bw / 2, by, bw, bh, bh / 2); ctx.fillStyle = 'rgba(8,4,28,.88)'; ctx.fill();
+      ctx.lineWidth = Math.max(1.2, u * 0.015); ctx.strokeStyle = bCol; ctx.stroke();
+      ctx.font = '900 ' + bf + 'px ' + FONT; ctx.fillStyle = bCol; ctx.fillText(tag, cx, by + bh / 2 + 0.5);
     }
   }
   ctx.globalAlpha = 1; ctx.lineJoin = 'miter';
@@ -3708,7 +3856,7 @@ const FX = {
     this.ring(x, z, '#ffb13d', 0.6); if (!r) this.ring(x, z, '#ffe08a', 0.35);
     this.shake(7); this.flash('#ff9a3d', 0.16); Sound.play('barrel', panOf(x));
   },
-  pop(x, z, text, col, size) { if (pops.length < 24) pops.push({ x, z, text, col, size: size || 1, t: 0, life: 0.9 }); },
+  pop(x, z, text, col, size, slot) { if (pops.length < 24) pops.push({ x, z, text, col, size: size || 1, t: 0, life: slot === undefined ? 0.9 : 0.75, slot }); }, // boss callouts fade in fixed slots and expire before their next allowed appearance
   ring(x, z, col, size) { if (rings.length < 12) rings.push({ x, z, col, size: size || 1, t: 0, life: 0.55 }); },
   shake(a) { if (this.reduced) return; this.shakeAmt = Math.max(this.shakeAmt, Math.min(a * 0.55, 8)); },     // restrained: never more than 8px
   flash(c, a) { if (this.reduced) a *= 0.35; this.flashCol = c; this.flashA = Math.max(this.flashA, a); },
@@ -3736,17 +3884,21 @@ const FX = {
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     let qn = 0;
+    const boss = G.phase === 'boss' ? bossAlive() : null;
     for (const q of pops) {                                // at most 8 pop texts; softer over gates / holes / telegraphs (never fully hidden)
       if (qn >= 8) break; qn++;
-      const s = sc(Math.max(q.z, L.zmin - 3)), k = q.t / q.life, maxPop = Math.round(26 + (UI.s - 1) * 16);            // 26px on phones .. 34px on desktop
-      let sz = clamp(L.rh * 0.15 * q.size * (0.55 + s * 0.45), F(16), maxPop) * (1 + 0.2 * Math.max(0, 1 - q.t / 0.12));
+      const callout = q.slot !== undefined, z = callout && boss ? boss.z - 0.6 : q.z;
+      const s = sc(Math.max(z, L.zmin - 3)), k = q.t / q.life, maxPop = Math.round(26 + (UI.s - 1) * 16);            // 26px on phones .. 34px on desktop
+      let sz = clamp(L.rh * 0.15 * q.size * (0.55 + s * 0.45), F(16), maxPop) * (callout ? 1 : 1 + 0.2 * Math.max(0, 1 - q.t / 0.12));
+      const lineStep = sz * 1.4;
       ctx.font = '900 ' + sz + 'px ' + FONT; let tw = ctx.measureText(q.text).width;
       let label = q.text;
       if (tw > W * 0.7) { sz = Math.max(14, sz * W * 0.7 / tw); ctx.font = '900 ' + sz + 'px ' + FONT; tw = ctx.measureText(label).width; }   // never wider than 70% of the screen
       while (tw > W * 0.7 && label.length > 3) { label = label.slice(0, -2) + '\u2026'; tw = ctx.measureText(label).width; }                    // (still too long at the 14px floor: shorten)
       const hw = tw / 2 + 6;
-      const X = clamp(gx(q.x, s), hw, W - hw), Y = gy(s) - (0.6 + k * 1.1) * L.rh * s;
-      ctx.globalAlpha = clamp(1 - k * k, 0, 1) * (fxProt(q.z) ? 0.4 : 1); ctx.lineWidth = sz * 0.2; ctx.strokeStyle = 'rgba(5,2,15,.9)'; ctx.strokeText(label, X, Y);
+      const X = clamp(gx(q.x, s), hw, W - hw), Y = callout ? gy(s) - 0.95 * L.rh * s - q.slot * lineStep : gy(s) - (0.6 + k * 1.1) * L.rh * s;
+      ctx.globalAlpha = clamp(1 - k * k, 0, 1) * (!callout && fxProt(q.z) ? 0.4 : 1);
+      ctx.lineWidth = sz * 0.2; ctx.strokeStyle = 'rgba(5,2,15,.9)'; ctx.strokeText(label, X, Y);
       ctx.fillStyle = q.col; ctx.fillText(label, X, Y);
     }
     ctx.globalAlpha = 1; ctx.lineJoin = 'miter';
@@ -3764,7 +3916,7 @@ const Sound = (() => {
   let ac = null, master = null, sfx = null, mus = null, noiseBuf = null, hasPan = false;
   let muted = false, musicOn = true, active = true, musicTimer = null, nextTime = 0, step = 0;
   const VOL = { master: 0.8, sfx: 0.9, music: 0.28 };
-  const lastT = {}, gap = { zap: 0.07, hit: 0.045, kill: 0.04, tick: 0.05, hop: 0.2, droneWarn: 0.35, droneDive: 0.35, armorClang: 0.06, crateFlip: 0.08, barrel: 0.05, barrelArm: 0.1, rocket: 0.06, rocketHit: 0.05, killHeavy: 0.08, killAlien: 0.05 };
+  const lastT = {}, gap = { zap: 0.07, hit: 0.045, kill: 0.04, tick: 0.05, hop: 0.2, droneWarn: 0.35, droneDive: 0.35, armorClang: 0.06, crateFlip: 0.08, barrel: 0.05, barrelArm: 0.1, rocket: 0.06, rocketHit: 0.05, killHeavy: 0.08, killAlien: 0.05, bossBlock: 0.14, weakHit: 0.1 };
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
 
   function wake() {                                     // resume the context; a rejected promise is fine (needs another gesture)
@@ -3870,6 +4022,8 @@ const Sound = (() => {
     switch (name) {
       case 'zap': tone('square', 1100, 420, 0.06, 0.011, 0, pan); break;                                    // lasers: quiet
       case 'hit': tone('triangle', 280, 120, 0.06, 0.035, 0, pan); noise(0.04, 0.03, 3000, 0, pan); break;
+      case 'bossBlock': tone('square', 520, 380, 0.05, 0.022, 0, pan); noise(0.03, 0.02, 4200, 0, pan); break;                 // dull tick: the shield took it
+      case 'weakHit': tone('triangle', 740, 1180, 0.08, 0.05, 0, pan); tone('sine', 1480, 1480, 0.07, 0.025, 0.02, pan); break;   // bright rising ping: a real hit
       case 'kill': noise(0.16, 0.12, 1200, 0, pan); tone('sawtooth', 340, 60, 0.16, 0.05, 0, pan, 0.06); tone('triangle', 620, 180, 0.09, 0.03, 0.01, pan, 0.06); break;
       case 'killHeavy': noise(0.26, 0.2, 800, 0, pan); tone('sawtooth', 230, 45, 0.3, 0.08, 0, pan, 0.05); tone('square', 110, 38, 0.26, 0.05, 0.02, pan); break;
       case 'killAlien': noise(0.12, 0.09, 2600, 0, pan); tone('sine', 1250, 300, 0.2, 0.07, 0, pan, 0.05); tone('triangle', 1900, 900, 0.12, 0.035, 0.03, pan, 0.04); break;
@@ -4128,15 +4282,21 @@ function drawGatePreview() {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (let sd = 0; sd < 2; sd++) {
     const c = g.sides[sd], x0 = X + (sd === 0 ? 0 : (LANES - HALF) * lw) + 2, w = HALF * lw - 4;
-    const active = gs === sd;                          // same rule as the crossing: the centre's side
+    const active = gs === sd, isRisk = c.route === 'risk', bCol = isRisk ? '#ffb02e' : c.col;   // same rule as the crossing: the centre's side
     rr(x0, Y, w, Hh, 11); ctx.fillStyle = c.col + (active ? '66' : '2a'); ctx.fill();
-    ctx.lineWidth = active ? 2.5 : 1.5; ctx.strokeStyle = c.col; ctx.globalAlpha *= active ? 1 : 0.7; ctx.stroke();
+    ctx.lineWidth = active ? 2.5 : 1.5; ctx.strokeStyle = bCol; ctx.globalAlpha *= active ? 1 : 0.7; ctx.stroke();
     ctx.globalAlpha = clamp((ZMAX + 8 - g.z) / 10, 0, 1);
     const f = Math.max(14, labelFit(c.big, fs, w - 18 - fs * 0.9 - 5)), tw = labelWidth(c.big, f), ic = f * 0.9;     // shrinks (min 14px) so label + icon always fit the chip
     const start = x0 + w / 2 - (ic + 5 + tw) / 2;
     drawIcon(c.icon, start + ic / 2, Y + Hh / 2 - 1, ic, '#fff');
     ctx.fillStyle = '#fff'; drawFitLabel(c.big, start + ic + 5 + tw / 2, Y + Hh / 2 + 1, f, false); ctx.textAlign = 'center';
-    ctx.fillStyle = c.col; ctx.fillRect(x0 + 8, Y + Hh - 6, (w - 16) * clamp(1 - g.z / ZMAX, 0, 1), 3);   // closing-in bar
+    if (c.route) {                                                                            // advance SAFE / RISK tag on the preview chip
+      const tag = isRisk ? 'RISK' : 'SAFE', tCol = isRisk ? '#ffb02e' : '#3dff8a', tf = F(10), tw2 = Math.min(w - 12, F(40)), th = F(13);
+      rr(x0 + w / 2 - tw2 / 2, Y - th * 0.55, tw2, th, th / 2); ctx.fillStyle = 'rgba(8,4,28,.92)'; ctx.fill();
+      ctx.lineWidth = 1.2; ctx.strokeStyle = tCol; ctx.stroke();
+      ctx.font = '900 ' + tf + 'px ' + FONT; ctx.fillStyle = tCol; ctx.fillText(tag, x0 + w / 2, Y - th * 0.55 + th / 2 + 0.5);
+    }
+    ctx.fillStyle = bCol; ctx.fillRect(x0 + 8, Y + Hh - 6, (w - 16) * clamp(1 - g.z / ZMAX, 0, 1), 3);   // closing-in bar
   }
   if (LANES % 2 === 1) {                                                                // open middle lane = skip
     const x0 = X + HALF * lw + 2, w = lw - 4, active = gs === -1;
@@ -4325,12 +4485,14 @@ function update(dt) {
   G.t += dt; G.pxPrev = G.px; G.pzPrev = G.pz;
   G.speed = Math.min(MAX_SPEED, BASE_SPEED + 1.2 * (LV(G.level) - 1) + 5 * lvlProg());   // each level starts a touch faster
   const adv = G.speed * dt; G.scroll += adv; G.dist += adv; G.ldist += adv;
-  G.px += (laneX(G.lane) - G.px) * Math.min(1, dt * 24);   // slide to the chosen lane (~0.1s)
+  const dx = laneX(G.lane) - G.px;
+  G.px = Math.abs(dx) < 0.002 ? laneX(G.lane) : G.px + dx * (1 - Math.exp(-38 * dt));      // immediate, smooth lane slide
   const dir = (held.up ? 1 : 0) - (held.down ? 1 : 0);      // forward / back: speed ramps up while a key is held, target then eased into
-  G.pvk += (dir * PZ_SPEED - G.pvk) * Math.min(1, dt * 7);
+  G.pvk += (dir * PZ_SPEED - G.pvk) * (1 - Math.exp(-12 * dt));
   if (dir || Math.abs(G.pvk) > 0.05) { G.pzT = clamp(G.pzT + G.pvk * dt, L.zmin, PZ_MAX); if (G.pzT <= L.zmin || G.pzT >= PZ_MAX) G.pvk = 0; }
-  { const step = (G.pzT - G.pz) * Math.min(1, dt * 12), vmax = PZ_VMAX * dt;           // the real depth speed is bounded (touch drags no longer teleport the squad)
+  { const step = (G.pzT - G.pz) * (1 - Math.exp(-18 * dt)), vmax = PZ_VMAX * dt;           // the real depth speed is bounded (touch drags no longer teleport the squad)
     G.pz += clamp(step, -Math.min(vmax, holeBackLimit() * dt), vmax); }
+  if (G.jumpBufT > 0) G.jumpBufT = Math.max(0, G.jumpBufT - dt);
   if (G.jumpT >= 0) { G.jumpT += dt; if (G.jumpT >= JUMP_T) { G.jumpT = -1; land(); } }   // airborne until the arc ends
   updatePlayer(dt);
   updateEffects(dt);
